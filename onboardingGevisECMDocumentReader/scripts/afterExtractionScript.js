@@ -519,6 +519,10 @@ function toAutoRoutingSettings(entry) {
 * DuplicateDocumentIds (Ids der früheren Dokumente) gesetzt - im Typ des
 * Attributs im Rechnungsleser (Text-Attribut: "true" bzw. kommagetrennte Ids).
 *
+* AGRAVIS: aus der InvoiceNote der E-Rechnung ("Sparte|EKDTA|…|Filiale")
+* werden Sparte (Id über CC_AGRAVIS_OE in den Namen aufgelöst), EKDTA
+* ("Ja"/"Nein"/"FEHLER") und Filiale gesetzt.
+*
 * Dunkelverarbeitung: setzt AutoRoutingFlag nach den Regeln aus Business
 * Objects (Werkzeug "Rechnungsleser Dunkelverarbeitung", Auswertung in
 * helper/classcon-documentreader/autoRouting.ts). Fehlt das Modell oder
@@ -543,6 +547,10 @@ var SKONTO_KEYS = {
 	PROZENT: "Prozent",
 	BASISBETRAG: "Basisbetrag"
 };
+var AGRAVIS_DIVISION_FIELD = "Sparte";
+var AGRAVIS_EKDTA_FIELD = "EKDTA";
+var AGRAVIS_BRANCH_FIELD = "Filiale";
+var AGRAVIS_DIVISION_TABLE = "CC_AGRAVIS_OE";
 var COMPANY_FIELD = "DEBITOR_NUM";
 var DUPLICATE_FLAG_FIELD = "IsDuplicate";
 var DUPLICATE_IDS_FIELD = "DuplicateDocumentIds";
@@ -582,6 +590,7 @@ module.exports = async (req, res) => {
 					setAttribute(body, field, value);
 				}
 			});
+			await applyAgravisInvoiceNote(baseUri, apiKey, body, xmlElementText(metadataText ?? "", "InvoiceNote"));
 		}
 	} catch (error) {
 		logger.error(`Werte aus der E-Rechnung fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`);
@@ -637,6 +646,38 @@ async function applyAutoRouting(baseUri, apiKey, body, isEInvoice) {
 	});
 	logger.info(`${AUTO_ROUTING_ATTRIBUTE}: "${attribute(body, AUTO_ROUTING_ATTRIBUTE)}" -> ${result.flag} (${result.reason})`);
 	setAttribute(body, AUTO_ROUTING_ATTRIBUTE, String(result.flag));
+}
+/**
+* AGRAVIS: wertet die InvoiceNote der E-Rechnung aus ("Sparte|EKDTA|…|Filiale",
+* mindestens 4 Teile, sonst keine Änderung). Ist die Sparte eine Zahl, wird
+* sie über CC_AGRAVIS_OE in den Spartennamen aufgelöst (kein Treffer: Id
+* bleibt). EKDTA "J"/"N" wird zu "Ja"/"Nein", alles andere zu "FEHLER".
+*/
+async function applyAgravisInvoiceNote(baseUri, apiKey, body, invoiceNote) {
+	const parts = invoiceNote.split("|").map((part) => part.trim());
+	if (parts.length < 4) {
+		if (invoiceNote) logger.info(`InvoiceNote "${invoiceNote}" hat weniger als 4 Teile - keine AGRAVIS-Werte.`);
+		return;
+	}
+	let division = parts[0];
+	if (/^[+-]?\d+$/.test(division)) {
+		const sqlQuery = `SELECT TOP(1) Sparte FROM ${AGRAVIS_DIVISION_TABLE} WHERE ID = ${Number(division)}`;
+		logger.debug(`SQL Query: ${sqlQuery}`);
+		const result = (await executeSqlQuery(baseUri, apiKey, APP, sqlQuery)).body;
+		const index = (result?.headers ?? []).findIndex((h) => h.toLowerCase() === "sparte");
+		const name = index >= 0 ? result?.rows?.[0]?.cells?.[index] : void 0;
+		if (name !== void 0 && name !== null) division = String(name);
+	}
+	const ekdta = parts[1] === "J" ? "Ja" : parts[1] === "N" ? "Nein" : "FEHLER";
+	const branch = parts[3];
+	for (const [field, value] of [
+		[AGRAVIS_DIVISION_FIELD, division],
+		[AGRAVIS_EKDTA_FIELD, ekdta],
+		[AGRAVIS_BRANCH_FIELD, branch]
+	]) {
+		logger.info(`${field}: "${attribute(body, field)}" -> "${value}" (InvoiceNote)`);
+		setAttribute(body, field, value);
+	}
 }
 async function findDuplicates(baseUri, apiKey, vendorNum, invoiceNumber, currentDocumentId) {
 	const sqlQuery = `
