@@ -551,6 +551,8 @@ var AGRAVIS_DIVISION_FIELD = "Sparte";
 var AGRAVIS_EKDTA_FIELD = "EKDTA";
 var AGRAVIS_BRANCH_FIELD = "Filiale";
 var AGRAVIS_DIVISION_TABLE = "CC_AGRAVIS_OE";
+var AGRAVIS_DIVISION_ID_COLUMN = "OE";
+var AGRAVIS_DIVISION_NAME_COLUMN = "Bezeichnung";
 var COMPANY_FIELD = "DEBITOR_NUM";
 var DUPLICATE_FLAG_FIELD = "IsDuplicate";
 var DUPLICATE_IDS_FIELD = "DuplicateDocumentIds";
@@ -590,7 +592,10 @@ module.exports = async (req, res) => {
 					setAttribute(body, field, value);
 				}
 			});
-			await applyAgravisInvoiceNote(baseUri, apiKey, body, xmlElementText(metadataText ?? "", "InvoiceNote"));
+			const invoiceNote = xmlElementText(metadataText ?? "", "InvoiceNote");
+			const noteIndex = (metadataText ?? "").indexOf("InvoiceNote");
+			logger.info(`InvoiceNote: "${invoiceNote}" (Fundstelle im metadataText: ${noteIndex < 0 ? "keine" : JSON.stringify((metadataText ?? "").slice(Math.max(0, noteIndex - 20), noteIndex + 200))})`);
+			await applyAgravisInvoiceNote(baseUri, apiKey, body, invoiceNote);
 		}
 	} catch (error) {
 		logger.error(`Werte aus der E-Rechnung fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`);
@@ -649,9 +654,9 @@ async function applyAutoRouting(baseUri, apiKey, body, isEInvoice) {
 }
 /**
 * AGRAVIS: wertet die InvoiceNote der E-Rechnung aus ("Sparte|EKDTA|…|Filiale",
-* mindestens 4 Teile, sonst keine Änderung). Ist die Sparte eine Zahl, wird
-* sie über CC_AGRAVIS_OE in den Spartennamen aufgelöst (kein Treffer: Id
-* bleibt). EKDTA "J"/"N" wird zu "Ja"/"Nein", alles andere zu "FEHLER".
+* mindestens 4 Teile, sonst keine Änderung). Die Sparte wird über
+* CC_AGRAVIS_OE (OE -> Bezeichnung) in den Spartennamen aufgelöst (kein
+* Treffer oder Fehler: Id bleibt). EKDTA "J"/"N" wird zu "Ja"/"Nein", alles andere zu "FEHLER".
 */
 async function applyAgravisInvoiceNote(baseUri, apiKey, body, invoiceNote) {
 	const parts = invoiceNote.split("|").map((part) => part.trim());
@@ -660,13 +665,18 @@ async function applyAgravisInvoiceNote(baseUri, apiKey, body, invoiceNote) {
 		return;
 	}
 	let division = parts[0];
-	if (/^[+-]?\d+$/.test(division)) {
-		const sqlQuery = `SELECT TOP(1) Sparte FROM ${AGRAVIS_DIVISION_TABLE} WHERE ID = ${Number(division)}`;
+	if (division) {
+		const sqlQuery = `SELECT TOP(1) ${AGRAVIS_DIVISION_NAME_COLUMN} FROM ${AGRAVIS_DIVISION_TABLE} WHERE ${AGRAVIS_DIVISION_ID_COLUMN} = ${sqlString(division)}`;
 		logger.debug(`SQL Query: ${sqlQuery}`);
-		const result = (await executeSqlQuery(baseUri, apiKey, APP, sqlQuery)).body;
-		const index = (result?.headers ?? []).findIndex((h) => h.toLowerCase() === "sparte");
-		const name = index >= 0 ? result?.rows?.[0]?.cells?.[index] : void 0;
-		if (name !== void 0 && name !== null) division = String(name);
+		try {
+			const result = (await executeSqlQuery(baseUri, apiKey, APP, sqlQuery)).body;
+			const index = (result?.headers ?? []).findIndex((h) => h.toLowerCase() === AGRAVIS_DIVISION_NAME_COLUMN.toLowerCase());
+			const name = index >= 0 ? result?.rows?.[0]?.cells?.[index] : void 0;
+			if (name !== void 0 && name !== null && String(name).trim()) division = String(name).trim();
+			else logger.info(`${AGRAVIS_DIVISION_TABLE}: keine ${AGRAVIS_DIVISION_NAME_COLUMN} zu ${AGRAVIS_DIVISION_ID_COLUMN} "${division}" - Id bleibt.`);
+		} catch (error) {
+			logger.error(`Sparte zu ${AGRAVIS_DIVISION_ID_COLUMN} "${division}" nicht ermittelbar (${AGRAVIS_DIVISION_TABLE}): ${error instanceof Error ? error.message : String(error)}`);
+		}
 	}
 	const ekdta = parts[1] === "J" ? "Ja" : parts[1] === "N" ? "Nein" : "FEHLER";
 	const branch = parts[3];
