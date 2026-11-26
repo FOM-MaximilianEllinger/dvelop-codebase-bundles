@@ -65,7 +65,7 @@ function preExportHandler(extend) {
 			if (mapped) body[DOCUMENT_TYPE_FIELD] = mapped;
 			else if (!KNOWN_CODES.has(documentType)) body[DOCUMENT_TYPE_FIELD] = "2";
 			logger.info(`DocumentType "${documentType}" -> "${body[DOCUMENT_TYPE_FIELD]}".`);
-			extend?.(req, body, documentType);
+			await extend?.(req, body, documentType);
 			res.status(200).set("Content-Type", "application/json").send(JSON.stringify(body));
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);

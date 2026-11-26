@@ -1,6 +1,7 @@
 //#region \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
 //#endregion
+let zlib = require("zlib");
 //#region node_modules/xmlbuilder/lib/Utility.js
 var require_Utility = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	(function() {
@@ -2918,9 +2919,171 @@ function initLogger(level = LogLevel.INFO, showTimestamp = true) {
 	});
 	return loggerInstance;
 }
+function getLogger() {
+	if (!loggerInstance) loggerInstance = new Logger({
+		level: LogLevel.DEBUG,
+		showTimestamp: true
+	});
+	return loggerInstance;
+}
+//#endregion
+//#region ../../helper/performHttpRequest/performHttpRequest.ts
+/**
+* Performs an HTTP request and returns a structured response.
+*
+* @template T - The expected type of the response body.
+* @param {string} url - The URL to which the request is sent.
+* @param {RequestInit} options - The options for the HTTP request, such as method, headers, and body.
+* @returns {Promise<ApiResponse<T>>} A promise that resolves to an `ApiResponse` object containing the response details.
+* @throws {Error} Throws an error if the HTTP response status is not OK (status code outside the range 200-299).
+*
+* The function attempts to parse the response body based on the `Content-Type` header:
+* - If the `Content-Type` includes "application/json", it parses the body as JSON.
+* - Otherwise, it parses the body as plain text.
+*
+* If the response is not OK, the function throws an error with the status code and error message.
+*/
+var logger$3 = getLogger();
+async function performHttpRequest(url, options) {
+	let body = {};
+	let errorMessage = "";
+	let response;
+	logger$3.debug(`[Request] ${options.method} ${url} | Headers: ${JSON.stringify(options.headers)} | Body: ${!(options.body instanceof Uint8Array) && options.body !== void 0 ? options.body : "[Binary body omitted]"}`);
+	try {
+		response = await fetch(url, options);
+	} catch (err) {
+		const cause = err?.cause;
+		const causeText = cause ? ` (cause: ${cause.code ?? ""} ${cause.message ?? cause})` : "";
+		throw new Error(`Network error during fetch: ${err.message}${causeText}`);
+	}
+	const contentType = response.headers.get("content-type") || "";
+	const parseBody = async () => {
+		try {
+			if (contentType.includes("application/json") || contentType.includes("application/hal+json")) return await response.json();
+			else if (contentType.includes("application/octet-stream") || contentType.includes("application/pdf")) {
+				const arrayBuffer = await response.arrayBuffer();
+				return new Uint8Array(arrayBuffer);
+			} else return await response.text();
+		} catch (e) {
+			return;
+		}
+	};
+	if (response.ok) {
+		const result = await parseBody();
+		if (result !== void 0) body = result;
+	} else {
+		const errorBody = await parseBody();
+		errorMessage = typeof errorBody === "string" ? errorBody : JSON.stringify(errorBody);
+		throw new Error(`HTTP error! status: ${response.status}, message: ${errorMessage}`);
+	}
+	return {
+		status: response.status,
+		statusText: response.statusText,
+		body,
+		bodyUsed: response.bodyUsed,
+		headers: response.headers,
+		ok: response.ok,
+		redirected: response.redirected,
+		type: response.type,
+		url: response.url
+	};
+}
+//#endregion
+//#region ../../helper/classcon-documentreader/getBatchTasks.ts
+/**
+* Liefert die offenen Stapel des Rechnungslesers
+* (GET /classcon-documentreader/DocumentProcessing/GetBatchTasksNew?id=<subscriptionId>).
+*
+* @param token - API-Key; leer = Browser-Session.
+*/
+async function getBatchTasks(baseUri, token, subscriptionId) {
+	return await performHttpRequest(`${baseUri}/classcon-documentreader/DocumentProcessing/GetBatchTasksNew?id=${encodeURIComponent(subscriptionId)}`, {
+		method: "GET",
+		headers: {
+			...token ? { Authorization: `Bearer ${token}` } : {},
+			Accept: "application/json"
+		}
+	});
+}
+//#endregion
+//#region ../../helper/classcon-documentreader/getFeatures.ts
+/**
+* Liefert die Features (Kacheln) des Rechnungslesers - analog zu
+* classconorderconfirmations/getFeatures. Die URL eines Features endet auf
+* die Subscription-ID.
+*
+* @param baseUri - The base URI of the API.
+* @param token - Optional bearer token; ohne Token wird die Browser-Session genutzt.
+*/
+async function getDocumentReaderFeatures(baseUri, token) {
+	return await performHttpRequest(`${baseUri}/classcon-documentreader/getFeatures`, {
+		method: "GET",
+		headers: {
+			...token ? { "Authorization": `Bearer ${token}` } : {},
+			"Accept": "application/json",
+			"Content-Type": "application/json",
+			"Accept-Language": "de-DE"
+		}
+	});
+}
+//#endregion
+//#region src/scripts/lib/currentBatchDocument.ts
+var logger$2 = initLogger(LogLevel.INFO);
+var APP = "classcon-documentreader";
+/**
+* Sucht das aktuelle Dokument in den Stapeln des Rechnungslesers
+* (GetBatchTasksNew, Listen aus lists): Dateiname
+* (OriginalFileName = displayName) und Ersteller des Stapels
+* (BatchCreator = creator) müssen passen. Passen mehrere, gewinnt die Liste,
+* die in lists weiter vorne steht, danach der jüngste Stapel.
+*/
+async function findCurrentBatchDocument(baseUri, apiKey, body, lists = ["tasksInProgress", "tasksIndex"]) {
+	const fileName = attribute(body, "OriginalFileName").toLowerCase();
+	const creator = attribute(body, "BatchCreator").toLowerCase();
+	if (!fileName || !creator) {
+		logger$2.info(`Keine Stapelsuche: OriginalFileName "${fileName}" / BatchCreator "${creator}" unvollständig.`);
+		return;
+	}
+	const subscriptionId = await findDocumentReaderSubscriptionId(baseUri, apiKey);
+	const result = (await getBatchTasks(baseUri, apiKey, subscriptionId)).body;
+	const candidates = lists.flatMap((list) => (result?.[list] ?? []).map((entry) => ({
+		list,
+		entry
+	}))).filter(({ entry }) => entry.batchTask?.creator?.toLowerCase() === creator).flatMap(({ list, entry }) => documentsOf(entry).filter((doc) => doc.displayName?.trim().toLowerCase() === fileName).map((doc) => ({
+		list,
+		task: entry.batchTask,
+		doc
+	}))).sort((a, b) => lists.indexOf(a.list) - lists.indexOf(b.list) || (b.task.creationTimeStamp ?? 0) - (a.task.creationTimeStamp ?? 0));
+	const match = candidates[0];
+	return match && {
+		list: match.list,
+		subscriptionId: match.task.subscriptionId ?? subscriptionId,
+		processSequenceId: match.task.processSequenceId ?? "",
+		taskId: match.task.taskId ?? "",
+		documentNumber: match.doc.documentNumber ?? "",
+		candidates: candidates.length
+	};
+}
+async function findDocumentReaderSubscriptionId(baseUri, apiKey) {
+	const subscriptionId = (await getDocumentReaderFeatures(baseUri, apiKey)).body.features?.find((f) => f.url?.includes(APP))?.url?.split("/").pop();
+	if (!subscriptionId) throw new Error("Subscription-ID des Rechnungslesers nicht gefunden.");
+	return subscriptionId;
+}
+function documentsOf(entry) {
+	return entry.batchTask?.documentMetaDataList ?? entry.documentModels ?? [];
+}
+function attribute(body, name) {
+	const key = name.toLowerCase();
+	for (const [field, value] of Object.entries(body)) if (field.toLowerCase() === key && value !== null && typeof value !== "object") return String(value).trim();
+	for (const value of Object.values(body)) {
+		if (!Array.isArray(value)) continue;
+		for (const entry of value) if (String(entry?.Name ?? entry?.AttributeName ?? entry?.Id ?? entry?.name ?? "").toLowerCase() === key) return String(entry?.Value ?? entry?.value ?? "").trim();
+	}
+	return "";
+}
 //#endregion
 //#region src/scripts/lib/preExportHandler.ts
-var logger = initLogger(LogLevel.INFO);
+var logger$1 = initLogger(LogLevel.INFO);
 var DOCUMENT_TYPE_FIELD = "DocumentType";
 var MAPPING = {
 	Invoice: "2",
@@ -2941,12 +3104,12 @@ function preExportHandler(extend) {
 			const mapped = MAPPING[documentType];
 			if (mapped) body[DOCUMENT_TYPE_FIELD] = mapped;
 			else if (!KNOWN_CODES.has(documentType)) body[DOCUMENT_TYPE_FIELD] = "2";
-			logger.info(`DocumentType "${documentType}" -> "${body[DOCUMENT_TYPE_FIELD]}".`);
-			extend?.(req, body, documentType);
+			logger$1.info(`DocumentType "${documentType}" -> "${body[DOCUMENT_TYPE_FIELD]}".`);
+			await extend?.(req, body, documentType);
 			res.status(200).set("Content-Type", "application/json").send(JSON.stringify(body));
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			logger.error(`Fehler: ${message}`);
+			logger$1.error(`Fehler: ${message}`);
 			res.status(500).set("Content-Type", "application/json").send(JSON.stringify({ error: message }));
 		}
 	};
@@ -2969,12 +3132,20 @@ function parseBody(req) {
 * als XML an den Azure Service Bus (siehe XML_EXPORT_MAPPING in
 * src/forms/steps.ts).
 *
-* customerVariables: gwsNo (GWS-Nr. aus der Konfiguration des Formulars).
-* Fehlt sie, schlägt der Export fehl, statt ein falsches XML zu liefern.
+*
+* Weiche nach EKDTA: nur bei "Ja" wird das in der E-Rechnung (PDF)
+* eingebettete GEVISEKDTA-XML unverändert übernommen, sonst wird es erzeugt.
+*
+* customerVariables: gwsNo (GWS-Nr. aus der Konfiguration des Formulars),
+* apiKey (verschlüsselt, für den Download aus dem Rechnungsleser). Fehlt ein
+* benötigter Wert, schlägt der Export fehl, statt ein falsches XML zu liefern.
 */
+var logger = initLogger(LogLevel.INFO);
+var EMBEDDED_XML_MARKER = "GEVISEKDTA";
 var SENDER_CODE = "4399901227088";
 var RECEIVER_CODE = "4399901723740";
 var EXPORT_FIELD = "exportXML";
+var EKDTA_FIELD = "EKDTA";
 var DOCUMENT_TYPE_LABELS = {
 	Invoice: "Rechnung",
 	CreditAdvice: "Gutschrift",
@@ -2982,11 +3153,78 @@ var DOCUMENT_TYPE_LABELS = {
 	"2": "Rechnung",
 	"3": "Gutschrift"
 };
-module.exports = preExportHandler((req, body, originalDocumentType) => {
-	const gwsNo = text(req.var("gwsNo"));
-	if (!gwsNo) throw new Error("customerVariable \"gwsNo\" fehlt - bitte im Onboarding die GWS-Nr. eintragen und das Skript aktualisieren.");
-	body[EXPORT_FIELD] = buildExportXml(body, gwsNo, DOCUMENT_TYPE_LABELS[originalDocumentType] ?? "Rechnung");
+module.exports = preExportHandler(async (req, body, originalDocumentType) => {
+	if (text(body[EKDTA_FIELD]) === "Ja") body[EXPORT_FIELD] = await handleEkdtaExport(req.get("x-dv-baseuri"), text(req.var("apiKey")), body);
+	else {
+		const gwsNo = text(req.var("gwsNo"));
+		if (!gwsNo) throw new Error("customerVariable \"gwsNo\" fehlt - bitte im Onboarding die GWS-Nr. eintragen und das Skript aktualisieren.");
+		body[EXPORT_FIELD] = buildExportXml(body, gwsNo, DOCUMENT_TYPE_LABELS[originalDocumentType] ?? "Rechnung");
+	}
 });
+/**
+* Lädt die Originaldatei des Dokuments aus dem Rechnungsleser
+* (DocumentProcessing/DownloadFile) und liefert die eingebettete XML-Datei
+* (PDF-EmbeddedFile), die EMBEDDED_XML_MARKER enthält. Stapel und Dokument
+* werden wie im afterExtractionScript über OriginalFileName/BatchCreator
+* ermittelt.
+*/
+async function handleEkdtaExport(baseUri, apiKey, body) {
+	if (!apiKey) throw new Error("customerVariable \"apiKey\" fehlt - bitte das Skript im Onboarding neu anlegen bzw. den API-Key hinterlegen.");
+	const current = await findCurrentBatchDocument(baseUri, apiKey, body, [
+		"tasksInProgress",
+		"tasksExport",
+		"tasksIndex"
+	]);
+	if (!current) throw new Error("Dokument im Rechnungsleser nicht gefunden (OriginalFileName/BatchCreator).");
+	if (current.candidates !== 1) logger.info(`Stapel nicht eindeutig (${current.candidates} Treffer) - nehme Task ${current.taskId}.`);
+	const fileName = attribute(body, "OriginalFileName");
+	const url = `${baseUri}/classcon-documentreader/DocumentProcessing/DownloadFile?${queryString({
+		subscriptionId: current.subscriptionId,
+		processSequenceID: current.processSequenceId,
+		taskID: current.taskId,
+		documentID: current.documentNumber,
+		attachmentFileName: fileName
+	})}`;
+	logger.info(`GET ${url}`);
+	const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+	const pdf = Buffer.from(await response.arrayBuffer());
+	if (!response.ok) throw new Error(`DownloadFile ${response.status}: ${pdf.toString("utf8")}`);
+	logger.info(`Download ok, ${pdf.length} Bytes`);
+	const embedded = embeddedFiles(pdf);
+	const xml = embedded.find((content) => content.includes(EMBEDDED_XML_MARKER));
+	if (!xml) throw new Error(`Keine eingebettete XML mit "${EMBEDDED_XML_MARKER}" gefunden (${embedded.length} EmbeddedFiles).`);
+	logger.info(`XML mit ${EMBEDDED_XML_MARKER} übernommen (${xml.length} Zeichen).`);
+	return xml;
+}
+function embeddedFiles(pdf) {
+	const bin = pdf.toString("latin1");
+	const contents = [];
+	const pattern = /\/Type\s*\/EmbeddedFile/g;
+	let match;
+	while (match = pattern.exec(bin)) {
+		const dictStart = bin.lastIndexOf("obj", match.index);
+		try {
+			contents.push(readStream(pdf, bin, dictStart).toString("utf8").trim());
+		} catch (error) {
+			logger.info(`EmbeddedFile an Position ${match.index} nicht lesbar: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+	return contents;
+}
+function readStream(pdf, bin, dictStart) {
+	const keyword = bin.indexOf("stream", dictStart);
+	let start = keyword + 6;
+	if (bin[start] === "\r") start++;
+	if (bin[start] === "\n") start++;
+	let end = bin.indexOf("endstream", start);
+	if (bin[end - 1] === "\n") end--;
+	if (bin[end - 1] === "\r") end--;
+	const data = pdf.subarray(start, end);
+	return /\/FlateDecode/.test(bin.substring(dictStart, keyword)) ? (0, zlib.inflateSync)(data) : data;
+}
+function queryString(params) {
+	return Object.entries(params).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+}
 function buildExportXml(body, gwsNo, documentTypeLabel) {
 	const root = (0, import_lib.create)("GEVISEKDTA", {
 		version: "1.0",

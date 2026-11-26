@@ -65,12 +65,12 @@ function getLogger() {
 *
 * If the response is not OK, the function throws an error with the status code and error message.
 */
-var logger$1 = getLogger();
+var logger$2 = getLogger();
 async function performHttpRequest(url, options) {
 	let body = {};
 	let errorMessage = "";
 	let response;
-	logger$1.debug(`[Request] ${options.method} ${url} | Headers: ${JSON.stringify(options.headers)} | Body: ${!(options.body instanceof Uint8Array) && options.body !== void 0 ? options.body : "[Binary body omitted]"}`);
+	logger$2.debug(`[Request] ${options.method} ${url} | Headers: ${JSON.stringify(options.headers)} | Body: ${!(options.body instanceof Uint8Array) && options.body !== void 0 ? options.body : "[Binary body omitted]"}`);
 	try {
 		response = await fetch(url, options);
 	} catch (err) {
@@ -138,23 +138,6 @@ async function executeSqlQuery(baseUri, token, app, sqlQuery, connectionString =
 	});
 }
 //#endregion
-//#region ../../helper/classcon-documentreader/getBatchTasks.ts
-/**
-* Liefert die offenen Stapel des Rechnungslesers
-* (GET /classcon-documentreader/DocumentProcessing/GetBatchTasksNew?id=<subscriptionId>).
-*
-* @param token - API-Key; leer = Browser-Session.
-*/
-async function getBatchTasks(baseUri, token, subscriptionId) {
-	return await performHttpRequest(`${baseUri}/classcon-documentreader/DocumentProcessing/GetBatchTasksNew?id=${encodeURIComponent(subscriptionId)}`, {
-		method: "GET",
-		headers: {
-			...token ? { Authorization: `Bearer ${token}` } : {},
-			Accept: "application/json"
-		}
-	});
-}
-//#endregion
 //#region ../../helper/classcon-documentreader/getPdf.ts
 /**
 * Liefert die Dokumentansicht eines Dokuments im Rechnungsleser als HTML
@@ -169,6 +152,23 @@ async function getPdf(baseUri, token, taskId, documentId) {
 		headers: {
 			...token ? { Authorization: `Bearer ${token}` } : {},
 			Accept: "text/html"
+		}
+	});
+}
+//#endregion
+//#region ../../helper/classcon-documentreader/getBatchTasks.ts
+/**
+* Liefert die offenen Stapel des Rechnungslesers
+* (GET /classcon-documentreader/DocumentProcessing/GetBatchTasksNew?id=<subscriptionId>).
+*
+* @param token - API-Key; leer = Browser-Session.
+*/
+async function getBatchTasks(baseUri, token, subscriptionId) {
+	return await performHttpRequest(`${baseUri}/classcon-documentreader/DocumentProcessing/GetBatchTasksNew?id=${encodeURIComponent(subscriptionId)}`, {
+		method: "GET",
+		headers: {
+			...token ? { Authorization: `Bearer ${token}` } : {},
+			Accept: "application/json"
 		}
 	});
 }
@@ -192,6 +192,61 @@ async function getDocumentReaderFeatures(baseUri, token) {
 			"Accept-Language": "de-DE"
 		}
 	});
+}
+//#endregion
+//#region src/scripts/lib/currentBatchDocument.ts
+var logger$1 = initLogger(LogLevel.INFO);
+var APP$1 = "classcon-documentreader";
+/**
+* Sucht das aktuelle Dokument in den Stapeln des Rechnungslesers
+* (GetBatchTasksNew, Listen aus lists): Dateiname
+* (OriginalFileName = displayName) und Ersteller des Stapels
+* (BatchCreator = creator) müssen passen. Passen mehrere, gewinnt die Liste,
+* die in lists weiter vorne steht, danach der jüngste Stapel.
+*/
+async function findCurrentBatchDocument(baseUri, apiKey, body, lists = ["tasksInProgress", "tasksIndex"]) {
+	const fileName = attribute(body, "OriginalFileName").toLowerCase();
+	const creator = attribute(body, "BatchCreator").toLowerCase();
+	if (!fileName || !creator) {
+		logger$1.info(`Keine Stapelsuche: OriginalFileName "${fileName}" / BatchCreator "${creator}" unvollständig.`);
+		return;
+	}
+	const subscriptionId = await findDocumentReaderSubscriptionId(baseUri, apiKey);
+	const result = (await getBatchTasks(baseUri, apiKey, subscriptionId)).body;
+	const candidates = lists.flatMap((list) => (result?.[list] ?? []).map((entry) => ({
+		list,
+		entry
+	}))).filter(({ entry }) => entry.batchTask?.creator?.toLowerCase() === creator).flatMap(({ list, entry }) => documentsOf(entry).filter((doc) => doc.displayName?.trim().toLowerCase() === fileName).map((doc) => ({
+		list,
+		task: entry.batchTask,
+		doc
+	}))).sort((a, b) => lists.indexOf(a.list) - lists.indexOf(b.list) || (b.task.creationTimeStamp ?? 0) - (a.task.creationTimeStamp ?? 0));
+	const match = candidates[0];
+	return match && {
+		list: match.list,
+		subscriptionId: match.task.subscriptionId ?? subscriptionId,
+		processSequenceId: match.task.processSequenceId ?? "",
+		taskId: match.task.taskId ?? "",
+		documentNumber: match.doc.documentNumber ?? "",
+		candidates: candidates.length
+	};
+}
+async function findDocumentReaderSubscriptionId(baseUri, apiKey) {
+	const subscriptionId = (await getDocumentReaderFeatures(baseUri, apiKey)).body.features?.find((f) => f.url?.includes(APP$1))?.url?.split("/").pop();
+	if (!subscriptionId) throw new Error("Subscription-ID des Rechnungslesers nicht gefunden.");
+	return subscriptionId;
+}
+function documentsOf(entry) {
+	return entry.batchTask?.documentMetaDataList ?? entry.documentModels ?? [];
+}
+function attribute(body, name) {
+	const key = name.toLowerCase();
+	for (const [field, value] of Object.entries(body)) if (field.toLowerCase() === key && value !== null && typeof value !== "object") return String(value).trim();
+	for (const value of Object.values(body)) {
+		if (!Array.isArray(value)) continue;
+		for (const entry of value) if (String(entry?.Name ?? entry?.AttributeName ?? entry?.Id ?? entry?.name ?? "").toLowerCase() === key) return String(entry?.Value ?? entry?.value ?? "").trim();
+	}
+	return "";
 }
 //#endregion
 //#region ../../helper/businessObjects/getAllEntriesFromEntity.ts
@@ -715,15 +770,6 @@ WHERE
 function sqlString(value) {
 	return `N'${value.replace(/'/g, "''")}'`;
 }
-function attribute(body, name) {
-	const key = name.toLowerCase();
-	for (const [field, value] of Object.entries(body)) if (field.toLowerCase() === key && value !== null && typeof value !== "object") return String(value).trim();
-	for (const value of Object.values(body)) {
-		if (!Array.isArray(value)) continue;
-		for (const entry of value) if (String(entry?.Name ?? entry?.AttributeName ?? entry?.Id ?? entry?.name ?? "").toLowerCase() === key) return String(entry?.Value ?? entry?.value ?? "").trim();
-	}
-	return "";
-}
 function setAttribute(body, name, value) {
 	body[name] = typeof body[name] === "string" ? Array.isArray(value) ? value.join(", ") : String(value) : value;
 }
@@ -744,45 +790,6 @@ function parseBody(req) {
 	} catch {
 		return {};
 	}
-}
-/**
-* Sucht das aktuelle Dokument in den Stapeln des Rechnungslesers
-* (GetBatchTasksNew, Listen tasksInProgress und tasksIndex): Dateiname
-* (OriginalFileName = displayName) und Ersteller des Stapels
-* (BatchCreator = creator) müssen passen. Passen mehrere, gewinnen Stapel in
-* Verarbeitung vor offenen, danach der jüngste Stapel.
-*/
-async function findCurrentBatchDocument(baseUri, apiKey, body) {
-	const fileName = attribute(body, "OriginalFileName").toLowerCase();
-	const creator = attribute(body, "BatchCreator").toLowerCase();
-	if (!fileName || !creator) {
-		logger.info(`Keine Stapelsuche: OriginalFileName "${fileName}" / BatchCreator "${creator}" unvollständig.`);
-		return;
-	}
-	const subscriptionId = (await getDocumentReaderFeatures(baseUri, apiKey)).body.features?.find((f) => f.url?.includes(APP))?.url?.split("/").pop();
-	if (!subscriptionId) throw new Error("Subscription-ID des Rechnungslesers nicht gefunden.");
-	const result = (await getBatchTasks(baseUri, apiKey, subscriptionId)).body;
-	const candidates = [["tasksInProgress", result?.tasksInProgress], ["tasksIndex", result?.tasksIndex]].flatMap(([list, entries]) => (entries ?? []).map((entry) => ({
-		list,
-		entry
-	}))).filter(({ entry }) => entry.batchTask?.creator?.toLowerCase() === creator).flatMap(({ list, entry }) => documentsOf(entry).filter((doc) => doc.displayName?.trim().toLowerCase() === fileName).map((doc) => ({
-		list,
-		task: entry.batchTask,
-		doc
-	}))).sort((a, b) => listRank(a.list) - listRank(b.list) || (b.task.creationTimeStamp ?? 0) - (a.task.creationTimeStamp ?? 0));
-	const match = candidates[0];
-	return match && {
-		list: match.list,
-		subscriptionId: match.task.subscriptionId ?? subscriptionId,
-		processSequenceId: match.task.processSequenceId ?? "",
-		taskId: match.task.taskId ?? "",
-		documentNumber: match.doc.documentNumber ?? "",
-		candidates: candidates.length
-	};
-}
-var listRank = (list) => list === "tasksInProgress" ? 0 : 1;
-function documentsOf(entry) {
-	return entry.batchTask?.documentMetaDataList ?? entry.documentModels ?? [];
 }
 /**
 * Liest den Wert einer Variablen aus dem <script> einer HTML-Seite
