@@ -592,10 +592,7 @@ module.exports = async (req, res) => {
 					setAttribute(body, field, value);
 				}
 			});
-			const invoiceNote = xmlElementText(metadataText ?? "", "InvoiceNote");
-			const noteIndex = (metadataText ?? "").indexOf("InvoiceNote");
-			logger.info(`InvoiceNote: "${invoiceNote}" (Fundstelle im metadataText: ${noteIndex < 0 ? "keine" : JSON.stringify((metadataText ?? "").slice(Math.max(0, noteIndex - 20), noteIndex + 200))})`);
-			await applyAgravisInvoiceNote(baseUri, apiKey, body, invoiceNote);
+			await applyAgravisInvoiceNote(baseUri, apiKey, body, xmlElementText(metadataText ?? "", "InvoiceNote"));
 		}
 	} catch (error) {
 		logger.error(`Werte aus der E-Rechnung fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`);
