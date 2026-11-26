@@ -14771,7 +14771,11 @@ createHTML: (html) => {
 				{
 					Name: "CustomerId",
 					Value: "DynamicProp_debitorMapping"
-				}
+				},
+				...config.erpSystem === "gevisR" ? [{
+					Name: "ekdta",
+					Value: "DynamicProp_EKDTA"
+				}] : []
 			]
 		};
 	}
@@ -15709,7 +15713,7 @@ createHTML: (html) => {
 			title: "Metadaten-Endpunkt (Azure Service Bus)",
 			erp: ["veo", "gevisR"],
 			skipReason: () => isServiceBusConfigEmpty() ? SKIP_EMPTY_CONFIG : void 0,
-			description: "Richtet den Metadaten-Endpunkt des Rechnungslesers ein: Service Bus Connection String und Queue aus der Konfiguration, Bezug auf das Zielsystem und die Eigenschaften DvelopTenant, GWSNo, ExportType, type, subtype, erptype und CustomerId. VEO: erptype „veo“, ExportType „JSON“ - gevis R-Linie: erptype „companial“, ExportType „XML“.",
+			description: "Richtet den Metadaten-Endpunkt des Rechnungslesers ein: Service Bus Connection String und Queue aus der Konfiguration, Bezug auf das Zielsystem und die Eigenschaften DvelopTenant, GWSNo, ExportType, type, subtype, erptype und CustomerId. VEO: erptype „veo“, ExportType „JSON“ - gevis R-Linie: erptype „companial“, ExportType „XML“ und zusätzlich ekdta (Wert der Eigenschaft EKDTA).",
 			async check(apiKey) {
 				if (!await isEndpointConfigured(apiKey, "MetadataEndpointService")) return missing("Nicht eingerichtet.");
 				const current = await readMetadataEndpoint(apiKey);
