@@ -803,7 +803,8 @@ function extractScriptVariable(html, name) {
 */
 function xmlElementText(xml, localName) {
 	const text = xml.includes("\\u003c") ? xml.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))) : xml;
-	return (new RegExp(String.raw`<(?:[\w.-]+:)?${localName}(?:\s[^>]*)?>([\s\S]*?)</(?:[\w.-]+:)?${localName}\s*>`).exec(text)?.[1] ?? "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, "&").trim();
+	const open = String.raw`<(?:[\w.-]+:)?${localName}`;
+	return (new RegExp(String.raw`${open}(?:\s(?:[^>]*[^/>])?)?>((?:(?!${open}[\s/>])[\s\S])*?)</(?:[\w.-]+:)?${localName}\s*>`).exec(text)?.[1] ?? "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, "&").trim();
 }
 //#endregion
 
