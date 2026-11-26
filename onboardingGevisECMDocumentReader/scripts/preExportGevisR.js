@@ -2965,8 +2965,9 @@ function parseBody(req) {
 * "Rechnungsleser: PreExport" für gevis R-Linie: wird statt preExport.ts
 * ausgerollt (das Onboarding-Formular wählt den Code nach dem ERP-Zielsystem).
 * Macht dasselbe wie preExport.ts und erzeugt zusätzlich das Export-XML
-* (GEVISEKDTA) im Attribut "exportXML" - das SFTP-Zielsystem schreibt es als
-* Datei auf den Server (siehe SFTP_EXPORT_MAPPING in src/forms/steps.ts).
+* (GEVISEKDTA) im Attribut "exportXML" - der Metadaten-Endpunkt übergibt es
+* als XML an den Azure Service Bus (siehe XML_EXPORT_MAPPING in
+* src/forms/steps.ts).
 *
 * customerVariables: gwsNo (GWS-Nr. aus der Konfiguration des Formulars).
 * Fehlt sie, schlägt der Export fehl, statt ein falsches XML zu liefern.
