@@ -13010,6 +13010,16 @@ createHTML: (html) => {
 		body.append("StyleSheet", toCrlf(mapping.StyleSheet));
 		body.append("DefaultStyleSheetName", mapping.DefaultStyleSheetName);
 		body.append("ServiceBusExportType", mapping.ServiceBusExportType);
+		await performHttpRequest(`${baseUri}/classcon-documentreader/Configuration/ServiceBusEndpointService?${new URLSearchParams({
+			subscriptionId,
+			serviceEndpointName: endpointServiceName
+		})}`, {
+			method: "GET",
+			headers: {
+				...authHeaders$1(token),
+				Accept: "text/html"
+			}
+		});
 		return await performHttpRequest(mappingUrl(baseUri, subscriptionId, endpointServiceName, documentClass, true), {
 			method: "POST",
 			headers: {
