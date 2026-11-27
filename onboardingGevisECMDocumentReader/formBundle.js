@@ -12909,7 +12909,7 @@ createHTML: (html) => {
 		}
 		return result;
 	}
-	function parseHtml$2(html) {
+	function parseHtml$1(html) {
 		if (typeof DOMParser === "undefined") return void 0;
 		const doc = new DOMParser().parseFromString(html, "text/html");
 		const raw = {};
@@ -12936,7 +12936,7 @@ createHTML: (html) => {
 		if (typeof response.body === "string") try {
 			return pick(JSON.parse(response.body));
 		} catch {
-			return parseHtml$2(response.body);
+			return parseHtml$1(response.body);
 		}
 		return response.body && typeof response.body === "object" ? pick(response.body) : void 0;
 	}
@@ -12991,52 +12991,6 @@ createHTML: (html) => {
 	function toCrlf(text) {
 		return text.replace(/\r?\n/g, "\r\n");
 	}
-	function parseHtml$1(html) {
-		if (typeof DOMParser === "undefined") return void 0;
-		const doc = new DOMParser().parseFromString(html, "text/html");
-		const rows = /* @__PURE__ */ new Map();
-		const scalars = {};
-		doc.querySelectorAll("input[name], textarea[name], select[name]").forEach((element) => {
-			const type = element.tagName === "INPUT" ? element.type : "";
-			if ((type === "radio" || type === "checkbox") && !element.checked) return;
-			const row = element.name.match(/^ServiceBusMapping\.ServiceBusAttributeMappings\[(\d+)\]\.(\w+)$/);
-			if (row) {
-				const entry = rows.get(Number(row[1])) ?? {};
-				entry[row[2]] = element.value;
-				rows.set(Number(row[1]), entry);
-			} else scalars[element.name] = element.value;
-		});
-		const result = {};
-		if (rows.size) result.AttributeMappings = [...rows.keys()].sort((a, b) => a - b).map((i) => {
-			const r = rows.get(i);
-			return {
-				JsonOutputName: r.JsonOutputName ?? "",
-				AttributeName: r.AttributeName ?? "",
-				DefaultValue: r.DefaultValue ?? "",
-				ServiceBusDataType: r.ServiceBusDataType ?? "",
-				Export: (r.Export ?? "").toLowerCase() === "true"
-			};
-		});
-		if ("StyleSheet" in scalars) result.StyleSheet = scalars.StyleSheet;
-		if ("ServiceBusExportType" in scalars) result.ServiceBusExportType = scalars.ServiceBusExportType;
-		if ("IsCustomTemplate" in scalars) result.IsCustomTemplate = scalars.IsCustomTemplate.toLowerCase() === "true";
-		return Object.keys(result).length ? result : void 0;
-	}
-	/**
-	* Liest das Export-Mapping eines Zielsystems
-	* (GET /classcon-documentreader/Configuration/ServiceBusEndpointService?subscriptionId=...&endpointServiceName=...&documentClass=...).
-	* undefined = nicht lesbar.
-	*/
-	async function getServiceBusEndpointMapping(baseUri, token, subscriptionId, endpointServiceName, documentClass) {
-		const response = await performHttpRequest(mappingUrl(baseUri, subscriptionId, endpointServiceName, documentClass, false), {
-			method: "GET",
-			headers: {
-				...authHeaders$1(token),
-				Accept: "text/html"
-			}
-		});
-		return typeof response.body === "string" ? parseHtml$1(response.body) : void 0;
-	}
 	/**
 	* Speichert das Export-Mapping eines Zielsystems - wie die Oberfläche:
 	* POST .../ServiceBusEndpointService?subscriptionId=...&saveMapping=true&endpointServiceName=...&documentClass=...
@@ -13052,7 +13006,7 @@ createHTML: (html) => {
 			body.append(`${PREFIX}[${i}].ServiceBusDataType`, row.ServiceBusDataType);
 			body.append(`${PREFIX}[${i}].Export`, row.Export ? "True" : "False");
 		});
-		body.append("IsCustomTemplate", mapping.IsCustomTemplate ? "true" : "false");
+		body.append("IsCustomTemplate", mapping.IsCustomTemplate ? "True" : "False");
 		body.append("StyleSheet", toCrlf(mapping.StyleSheet));
 		body.append("DefaultStyleSheetName", mapping.DefaultStyleSheetName);
 		body.append("ServiceBusExportType", mapping.ServiceBusExportType);
@@ -14767,23 +14721,11 @@ createHTML: (html) => {
 			ServiceBusDataType: "String",
 			Export: true
 		}],
-		IsCustomTemplate: true,
+		IsCustomTemplate: false,
 		StyleSheet: sftpExportStylesheet_default,
 		DefaultStyleSheetName: "",
 		ServiceBusExportType: "XML"
 	};
-	function withXmlExportAttribute(rows) {
-		const result = rows.map((row) => ({ ...row }));
-		for (const target of XML_EXPORT_MAPPING.AttributeMappings) {
-			const index = result.findIndex((row) => row.AttributeName === target.AttributeName);
-			if (index >= 0) result[index] = {
-				...result[index],
-				...target
-			};
-			else result.push({ ...target });
-		}
-		return result;
-	}
 	var SERVICE_BUS_ERP_PROPERTIES = {
 		veo: {
 			erptype: "veo",
@@ -15830,12 +15772,7 @@ createHTML: (html) => {
 			},
 			async run(apiKey) {
 				if (!await isEndpointConfigured(apiKey, "MetadataEndpointService")) throw new Error("Der Metadaten-Endpunkt fehlt noch - bitte zuerst den Schritt „Metadaten-Endpunkt (Azure Service Bus)“ ausführen.");
-				const subscriptionId = await findDocumentReaderSubscriptionId(apiKey);
-				const current = await getServiceBusEndpointMapping(BASE_URI$1, apiKey, subscriptionId, "MetadataEndpointService", XML_EXPORT_DOCUMENT_CLASS);
-				await saveServiceBusEndpointMapping(BASE_URI$1, apiKey, subscriptionId, "MetadataEndpointService", XML_EXPORT_DOCUMENT_CLASS, {
-					...XML_EXPORT_MAPPING,
-					AttributeMappings: withXmlExportAttribute(current?.AttributeMappings ?? [])
-				});
+				await saveServiceBusEndpointMapping(BASE_URI$1, apiKey, await findDocumentReaderSubscriptionId(apiKey), "MetadataEndpointService", XML_EXPORT_DOCUMENT_CLASS, XML_EXPORT_MAPPING);
 				return "Export konfiguriert.";
 			}
 		},
