@@ -13020,9 +13020,36 @@ createHTML: (html) => {
 			body: body.toString()
 		});
 	}
+	/**
+	* Lädt eine Zuordnungs-Vorlage für ein Zielsystem hoch - wie "Vorlage
+	* hochladen" in der Oberfläche:
+	* POST .../ServiceBusEndpointServiceTemplate?subscriptionId=...&documentClass=...
+	* (multipart, Feld "files"). Die Vorlage ist ein JSON-Objekt
+	* { "<Ausgabename>": "<Attribut>" } und ersetzt die Zuordnungen der
+	* Dokumentklasse.
+	*/
+	async function uploadServiceBusEndpointTemplate(baseUri, token, subscriptionId, documentClass, template, fileName = "template.json") {
+		const params = new URLSearchParams({
+			subscriptionId,
+			documentClass
+		});
+		const formData = new FormData();
+		formData.append("files", new Blob([template], { type: "application/json" }), fileName);
+		return await performHttpRequest(`${baseUri}/classcon-documentreader/Configuration/ServiceBusEndpointServiceTemplate?${params}`, {
+			method: "POST",
+			headers: {
+				...authHeaders$1(token),
+				Accept: "application/json"
+			},
+			body: formData
+		});
+	}
 	//#endregion
 	//#region src/data/sftpExportStylesheet.xsl?raw
 	var sftpExportStylesheet_default = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xsl:stylesheet xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" version=\"2.0\"  xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">	\n  \n  <xsl:output method=\"text\"/>\n	\n  <xsl:template match=\"/root\">\n  <xsl:for-each select=\"exportXML\">\n	<xsl:value-of select=\"translate(translate(current(),'&lt;','&lt;'), '&gt;', '&gt;')\"/>\n   </xsl:for-each>\n   </xsl:template>\n </xsl:stylesheet>";
+	//#endregion
+	//#region src/data/Zielsystem Vorlage gevisR.json?raw
+	var Zielsystem_Vorlage_gevisR_default = "{\n  \"exportXML\": \"exportXML\"\n}\n";
 	//#endregion
 	//#region src/data/CC_AGRAVIS_OE.csv?raw
 	var CC_AGRAVIS_OE_default = "﻿OE;Bezeichnung\n35;Getreide\n38;Projektbau\n59;AGRAVIS Raiffeisen Tankstellen GmbH\n72;Crystalyx Products GmbH\n75;Ölsaaten\n79;VERAVIS GmbH\n95;AGRAVIS Westfalen-Hessen GmbH\n98;Terres Agentur\n114;AGRAVIS Niedersachsen-Süd\n120;AGRAVIS Ems-Jade GmbH\n121;DGO Agrar GmbH\n130;Raiffeisen Bio-Brennstoffe GmbH\n137;Raiffeisen Webshop GmbH & Co. KG\n138;Logistik\n139;Düngemittel\n140;Saatgut\n141;Pflanzenschutz\n148;Raiffeisen Enovia GmbH & Co. KG\n210;AGRAVIS Raiffeisen-Markt GmbH\n221;NetFarming\n310;AGRAVIS Nutztier GmbH\n320;RKM Mittelweser Heide GmbH\n342;Futterrohstoffe\n343;Futtermittelspezialprodukte\n350;EQUOVIS GmbH\n372;Bereich Schmierstoffe\n391;Bereich Einzelhandel\n396;Bereich Baustoffe\n401;TerraVis GmbH\n406;Raiffeisen Saaten Nordwest GmbH\n1605;Terres Marketing-u. Consulting\n1828;AGRAVIS Power GmbH\n3711;Geschäftsbereich Energie\n3715;AMZ Nord";
@@ -15761,7 +15788,7 @@ createHTML: (html) => {
 			id: "xmlExportMapping",
 			title: "Metadaten-Endpunkt: XML-Export gevis R-Linie",
 			erp: ["gevisR"],
-			description: `Konfiguriert den Export des Metadaten-Endpunkts (Azure Service Bus) für die Dokumentklasse ${XML_EXPORT_DOCUMENT_CLASS}: Attribut „exportXML“ (vom Skript „Rechnungsleser: PreExport“) wird exportiert und per XSLT-Vorlage als XML an den Service Bus übergeben.`,
+			description: `Konfiguriert den Export des Metadaten-Endpunkts (Azure Service Bus) für die Dokumentklasse ${XML_EXPORT_DOCUMENT_CLASS}: Attribut „exportXML“ (vom Skript „Rechnungsleser: PreExport“) ist per hochgeladener Vorlage die einzige Zuordnung, wird exportiert und per XSLT-Vorlage als XML an den Service Bus übergeben.`,
 			beforeRun: () => confirmWarning("Export-Konfiguration überschreiben?", `<strong>Achtung:</strong> Die Export-Konfiguration des Metadaten-Endpunkts (Dokumentklasse ${XML_EXPORT_DOCUMENT_CLASS}) wird vollständig durch die Vorlage ersetzt - Attribut-Zuordnungen und XSLT-Vorlage. Die aktuelle Konfiguration wird nicht gesichert.`, "Überschreiben"),
 			async check(apiKey) {
 				if (!await isEndpointConfigured(apiKey, "MetadataEndpointService")) return missing("Metadaten-Endpunkt fehlt noch.");
@@ -15772,7 +15799,9 @@ createHTML: (html) => {
 			},
 			async run(apiKey) {
 				if (!await isEndpointConfigured(apiKey, "MetadataEndpointService")) throw new Error("Der Metadaten-Endpunkt fehlt noch - bitte zuerst den Schritt „Metadaten-Endpunkt (Azure Service Bus)“ ausführen.");
-				await saveServiceBusEndpointMapping(BASE_URI$1, apiKey, await findDocumentReaderSubscriptionId(apiKey), "MetadataEndpointService", XML_EXPORT_DOCUMENT_CLASS, XML_EXPORT_MAPPING);
+				const subscriptionId = await findDocumentReaderSubscriptionId(apiKey);
+				await uploadServiceBusEndpointTemplate(BASE_URI$1, apiKey, subscriptionId, XML_EXPORT_DOCUMENT_CLASS, Zielsystem_Vorlage_gevisR_default, "Zielsystem Vorlage gevisR.json");
+				await saveServiceBusEndpointMapping(BASE_URI$1, apiKey, subscriptionId, "MetadataEndpointService", XML_EXPORT_DOCUMENT_CLASS, XML_EXPORT_MAPPING);
 				return "Export konfiguriert.";
 			}
 		},
