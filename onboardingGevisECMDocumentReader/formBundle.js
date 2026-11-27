@@ -13014,7 +13014,8 @@ createHTML: (html) => {
 			method: "POST",
 			headers: {
 				...authHeaders$1(token),
-				Accept: "application/json, text/html;q=0.9",
+				Accept: "*/*",
+				"X-Requested-With": "XMLHttpRequest",
 				"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
 			},
 			body: body.toString()
@@ -14748,7 +14749,7 @@ createHTML: (html) => {
 			ServiceBusDataType: "String",
 			Export: true
 		}],
-		IsCustomTemplate: false,
+		IsCustomTemplate: true,
 		StyleSheet: sftpExportStylesheet_default,
 		DefaultStyleSheetName: "",
 		ServiceBusExportType: "XML"
