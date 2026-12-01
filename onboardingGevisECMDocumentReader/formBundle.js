@@ -5090,6 +5090,9 @@ createHTML: (html) => {
 		agravis: false,
 		agravisTouched: false,
 		agravisLoadedFor: "",
+		eurobaustoff: false,
+		eurobaustoffTouched: false,
+		eurobaustoffLoadedFor: "",
 		companyRows: [emptyCompany()],
 		groupMode: "new",
 		newGroupName: GROUP_FRUEHES_SCANNEN_NAME,
@@ -11010,7 +11013,7 @@ createHTML: (html) => {
 			"StructureGroups": [],
 			"JSSnippets": [{
 				"OnMethod": "documentready",
-				"Code": "// Agravis-Verarbeitung (Sparte, EKDTA, Filiale aus der InvoiceNote) - wird vom\r\n// Onboarding beim Ausrollen auf true/false gesetzt. Zeile nicht umbenennen.\r\nvar AGRAVIS_ENABLED = true;\r\n\r\nif (!GetAttribute('Rechnungstyp')) SetAttribute('Rechnungstyp', 'Warenrechnung');\r\n\r\n\r\n// Aktuellen Task und Dokument-ID ermitteln\r\nvar taskId = __ActiveTask__.Task;\r\nvar documentId = __ActiveTask__.Document;\r\nvar subscriptionId = taskList[__ActiveTask__.Task].batchTask.subscriptionId;\r\nvar processSequenceId = taskList[__ActiveTask__.Task].batchTask.processSequenceId;\r\nvar invoiceNumber = GetAttribute('InvoiceNumber');\r\nvar vendorNum = GetAttribute('VENDOR_NUM');\r\n\r\nconsole.log({\r\n    taskId: taskId,\r\n    documentId: documentId,\r\n    subscriptionId: subscriptionId,\r\n    processSequenceId: processSequenceId\r\n});\r\n\r\n// Dropdownfeld für Mandant\r\nGetSqlResult('SELECT * FROM CC_COMPANIES')\r\n    .then(result => {\r\n        const companyNumIndex = result.Headers.indexOf('COMPANY_NUM');\r\n        const nameIndex = result.Headers.indexOf('NAME');\r\n\r\n        // Wert = COMPANY_NUM (für die Lieferanten-Abfragen), Anzeige = Name\r\n        const selectValues = result.Rows.map(row => [row.Cells[companyNumIndex], row.Cells[nameIndex]]);\r\n        SetAttributeSelection('DEBITOR_NAME', selectValues);\r\n\r\n        // Erkannten Mandanten nicht überschreiben, nur als Fallback den ersten nehmen\r\n        const companyNum = selectValues[0]?.[0];\r\n        if (!companyNum) return;\r\n\r\n        const row = result.Rows.find(r => r.Cells[companyNumIndex] === companyNum);\r\n        if (!row) return;\r\n\r\n        const h = result.Headers;\r\n        const cell = name => row.Cells[h.indexOf(name)];\r\n\r\n        SetAttribute('DEBITOR_NUM', companyNum);\r\n        SetAttribute('DEBITOR_NAME', companyNum);\r\n        SetAttribute('STR', cell('STR'));\r\n        SetAttribute('ZIP', cell('ZIP'));\r\n        SetAttribute('CITY', cell('CITY'));\r\n        SetAttribute('debitorMapping', cell('ERPTENANT_ID')\r\n            ? `${cell('ERPTENANT_ID')}-${cell('COMPANY_ID')}`\r\n            : cell('NAME'));\r\n\r\n    })\r\n    .catch(console.error);\r\n\r\n\r\n\r\nlet IsDuplicate = GetAttribute(\"IsDuplicate\");\r\nif (String(IsDuplicate).toLowerCase() === \"true\") {\r\n    showDuplicateWarning();\r\n}\r\n\r\n\r\nfunction showDuplicateWarning() {\r\n    // Definition der Fehlerdaten\r\n    var customValidation = [\r\n        {\r\n            \"errorGroupId\": \"CustomValidation\",\r\n            \"errorGroup\": \"Dublettenprüfung\",\r\n            \"result\": false,\r\n            \"errorMessages\": [\r\n                {\r\n                    \"message\": `Die Rechnung vom Lieferanten ${vendorNum} mit der Rechnungsnummer ${invoiceNumber} wurde bereits verarbeitet.`,\r\n                    \"attributesConcerned\": [\"InvoiceNumber\", \"VENDOR_NUM\"]\r\n                }\r\n            ]\r\n        }\r\n    ];\r\n    // Die Daten in das Live-Objekt taskList schreiben\r\n    if (taskList[taskId]) {\r\n        taskList[taskId].documentModels.forEach(function (doc) {\r\n            if (doc.documentNumber === documentId) {\r\n                doc.validationResults = customValidation;\r\n                if (typeof ElementAddFlag === 'function') {\r\n                    ElementAddFlag(taskId + \"_\" + documentId, \"Rejected\");\r\n                }\r\n            }\r\n        });\r\n    }\r\n\r\n    __ValidationErrors__ = customValidation;\r\n    // showDocumentInformation();\r\n}\r\n\r\n\r\n\r\n// Lupe im Feld: löst STRG + F9 im Feld aus.\r\n(function () {\r\n    const FIELD_IDS = [\"VENDOR_NUM\"]; // weitere Felder hier ergänzen\r\n    const ICON_NAME = \"ccCtrlF9Icon\";\r\n\r\n    FIELD_IDS.forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            addIcon(input, attempt);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Lupe] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function addIcon(input, attempt) {\r\n        const label = input.closest(\"label\") || input.parentElement;\r\n        if (label.querySelector('[name=\"' + ICON_NAME + '\"]')) return; // nur einmal\r\n\r\n        const icon = document.createElement(\"i\");\r\n        icon.setAttribute(\"name\", ICON_NAME);\r\n        icon.className = \"material-icons\"; // nur für das Lupen-Zeichen\r\n        icon.textContent = \"search\";\r\n        icon.title = \"Suche (STRG + F9)\";\r\n        icon.setAttribute(\"role\", \"button\");\r\n        icon.setAttribute(\"tabindex\", \"0\");\r\n        // Aussehen direkt am Symbol, damit das CSS des Webindex es nicht ausblendet\r\n        icon.style.cssText =\r\n            \"display:inline-flex !important; align-items:center; align-self:center;\" +\r\n            \"position:relative; z-index:2; cursor:pointer; padding:0 4px;\" +\r\n            \"font-size:22px; color:rgba(0,0,0,.54); user-select:none;\";\r\n\r\n        // Fokus im Feld lassen, sonst startet onblur die Hintergrundabfrage (BackgroundQuery)\r\n        icon.addEventListener(\"mousedown\", function (e) { e.preventDefault(); });\r\n        icon.addEventListener(\"click\", function (e) {\r\n            e.preventDefault();\r\n            e.stopPropagation();\r\n            pressCtrlF9(input);\r\n        });\r\n        icon.addEventListener(\"keydown\", function (e) {\r\n            if (e.key === \"Enter\" || e.key === \" \") {\r\n                e.preventDefault();\r\n                pressCtrlF9(input);\r\n            }\r\n        });\r\n\r\n        // Direkt hinter dem Eingabefeld einfügen\r\n        input.insertAdjacentElement(\"afterend\", icon);\r\n        console.log(\"[Lupe] eingefügt in \" + input.id + \" nach \" + (attempt * 200) + \" ms\");\r\n    }\r\n\r\n    function pressCtrlF9(target) {\r\n        target.focus(); // setzt über onfocus das aktive Feld (changeActiveInput)\r\n        [\"keydown\", \"keyup\"].forEach(function (type) {\r\n            const event = new KeyboardEvent(type, {\r\n                key: \"F9\", code: \"F9\", ctrlKey: true, bubbles: true, cancelable: true\r\n            });\r\n            // Ältere Tasten-Handler lesen keyCode/which; das lässt sich im Konstruktor nicht setzen\r\n            Object.defineProperty(event, \"keyCode\", { get: function () { return 120; } });\r\n            Object.defineProperty(event, \"which\", { get: function () { return 120; } });\r\n            target.dispatchEvent(event);\r\n        });\r\n        console.log(\"[Lupe] STRG + F9 ausgelöst in \" + target.id);\r\n        TriggerAttributeQuery(\"VENDOR_NUM\");\r\n    }\r\n})();\r\n\r\n// Fragezeichen im Feld: zeigt beim Klick einen Hilfetext an.\r\n(function () {\r\n    const HELP_TEXTS = { // weitere Felder hier ergänzen\r\n        OrderNum: \"Mehrere Bestellnummern bitte mit Semikolon (;) trennen. Pro Bestellnummer sind maximal 20 Zeichen zulässig.\"\r\n    };\r\n    const ICON_NAME = \"ccHelpIcon\";\r\n\r\n    let popup = null;\r\n    let activeIcon = null;\r\n\r\n    Object.keys(HELP_TEXTS).forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            addIcon(input);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Hilfe] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function addIcon(input) {\r\n        const label = input.closest(\"label\") || input.parentElement;\r\n        if (label.querySelector('[name=\"' + ICON_NAME + '\"]')) return; // nur einmal\r\n\r\n        const text = HELP_TEXTS[input.id];\r\n        const icon = document.createElement(\"i\");\r\n        icon.setAttribute(\"name\", ICON_NAME);\r\n        icon.className = \"material-icons\"; // nur für das Fragezeichen-Symbol\r\n        icon.textContent = \"help_outline\";\r\n        icon.title = \"Hilfe\";\r\n        icon.setAttribute(\"role\", \"button\");\r\n        icon.setAttribute(\"tabindex\", \"0\");\r\n        // Aussehen direkt am Symbol, damit das CSS des Webindex es nicht ausblendet\r\n        icon.style.cssText =\r\n            \"display:inline-flex !important; align-items:center; align-self:center;\" +\r\n            \"position:relative; z-index:2; cursor:pointer; padding:0 4px;\" +\r\n            \"font-size:22px; color:rgba(0,0,0,.54); user-select:none;\";\r\n\r\n        // Fokus im Feld lassen, sonst startet onblur die Hintergrundabfrage (BackgroundQuery)\r\n        icon.addEventListener(\"mousedown\", function (e) { e.preventDefault(); });\r\n        icon.addEventListener(\"click\", function (e) {\r\n            e.preventDefault();\r\n            e.stopPropagation();\r\n            togglePopup(icon, text);\r\n        });\r\n        icon.addEventListener(\"keydown\", function (e) {\r\n            if (e.key === \"Enter\" || e.key === \" \") {\r\n                e.preventDefault();\r\n                togglePopup(icon, text);\r\n            }\r\n        });\r\n\r\n        // Direkt hinter dem Eingabefeld einfügen\r\n        input.insertAdjacentElement(\"afterend\", icon);\r\n    }\r\n\r\n    function togglePopup(icon, text) {\r\n        const wasOpen = activeIcon === icon;\r\n        closePopup();\r\n        if (!wasOpen) openPopup(icon, text);\r\n    }\r\n\r\n    function openPopup(icon, text) {\r\n        activeIcon = icon;\r\n        popup = document.createElement(\"div\");\r\n        popup.setAttribute(\"role\", \"tooltip\");\r\n        popup.textContent = text;\r\n        popup.style.cssText =\r\n            \"position:fixed; z-index:10000; max-width:320px; padding:8px 12px;\" +\r\n            \"background:#fff; color:rgba(0,0,0,.87); border-radius:4px;\" +\r\n            \"box-shadow:0 2px 8px rgba(0,0,0,.35); font-size:14px; line-height:1.4;\";\r\n        document.body.appendChild(popup);\r\n\r\n        // Unter dem Symbol anzeigen, bei Platzmangel darüber\r\n        const rect = icon.getBoundingClientRect();\r\n        const fitsBelow = rect.bottom + 4 + popup.offsetHeight <= window.innerHeight;\r\n        const maxLeft = window.innerWidth - popup.offsetWidth - 8;\r\n        popup.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + \"px\";\r\n        popup.style.top = (fitsBelow ? rect.bottom + 4 : rect.top - popup.offsetHeight - 4) + \"px\";\r\n\r\n        document.addEventListener(\"click\", onOutsideClick, true);\r\n        document.addEventListener(\"keydown\", onEscape, true);\r\n        window.addEventListener(\"scroll\", closePopup, true);\r\n    }\r\n\r\n    function closePopup() {\r\n        if (!popup) return;\r\n        popup.remove();\r\n        popup = null;\r\n        activeIcon = null;\r\n        document.removeEventListener(\"click\", onOutsideClick, true);\r\n        document.removeEventListener(\"keydown\", onEscape, true);\r\n        window.removeEventListener(\"scroll\", closePopup, true);\r\n    }\r\n\r\n    function onOutsideClick(e) {\r\n        if (e.target !== activeIcon) closePopup();\r\n    }\r\n\r\n    function onEscape(e) {\r\n        if (e.key === \"Escape\") closePopup();\r\n    }\r\n})();\r\n\r\n\r\n\r\n// Agravis: Sparte, EKDTA und Filiale ausblenden, wenn die Agravis-Verarbeitung\r\n// nicht genutzt wird (AGRAVIS_ENABLED ganz oben).\r\n(function () {\r\n    if (AGRAVIS_ENABLED) return;\r\n    const FIELD_IDS = [\"Sparte\", \"EKDTA\", \"Filiale\"];\r\n\r\n    FIELD_IDS.forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            hideField(input);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Agravis] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function hideField(input) {\r\n        // Zelle des Felds: oberster Vorfahr, der nur dieses eine Eingabefeld enthält\r\n        let cell = input;\r\n        while (cell.parentElement && cell.parentElement !== document.body\r\n            && cell.parentElement.querySelectorAll(\"input, select, textarea\").length === 1) {\r\n            cell = cell.parentElement;\r\n        }\r\n        cell.style.display = \"none\";\r\n        // Zeile mit ausblenden, wenn darin kein sichtbares Feld mehr steht\r\n        const row = cell.parentElement;\r\n        if (row && Array.from(row.children).every(function (child) {\r\n            return child.style.display === \"none\" || !child.querySelector(\"input, select, textarea\");\r\n        })) {\r\n            row.style.display = \"none\";\r\n        }\r\n        console.log(\"[Agravis] ausgeblendet: \" + input.id);\r\n    }\r\n})();\r\n\r\n\r\n//Todo: TermofPayment und TermofPayment2 über sql raussuchen und befüllen\r\n// TriggerAttributeQuery('TermOfPayment');\r\n// TriggerAttributeQuery('TermOfPayment2');\r\n\r\n// let vendTermOfPayment = GetAttribute('VENDOR_PAYMENT_TERM')\r\n// let docTermOfPayment1 = GetAttribute('TermOfPayment')\r\n\r\n// if (vendTermOfPayment != docTermOfPayment1) {\r\n//     SetTextColor('TermOfPayment', '#eb3734')\r\n// }\r\n\r\n\r\n"
+				"Code": "// Agravis-Verarbeitung (Sparte, EKDTA, Filiale aus der InvoiceNote) - wird vom\r\n// Onboarding beim Ausrollen auf true/false gesetzt. Zeile nicht umbenennen.\r\nvar AGRAVIS_ENABLED = true;\r\n\r\n// Eurobaustoff-Verarbeitung (ShipFromTradeParty, BuyerReferenceNumber,\r\n// SellerIdentifier, BuyerTradePartyId) - wird vom Onboarding beim Ausrollen auf\r\n// true/false gesetzt. Zeile nicht umbenennen.\r\nvar EUROBAUSTOFF_ENABLED = false;\r\n\r\nif (!GetAttribute('Rechnungstyp')) SetAttribute('Rechnungstyp', 'Warenrechnung');\r\n\r\n\r\n// Aktuellen Task und Dokument-ID ermitteln\r\nvar taskId = __ActiveTask__.Task;\r\nvar documentId = __ActiveTask__.Document;\r\nvar subscriptionId = taskList[__ActiveTask__.Task].batchTask.subscriptionId;\r\nvar processSequenceId = taskList[__ActiveTask__.Task].batchTask.processSequenceId;\r\nvar invoiceNumber = GetAttribute('InvoiceNumber');\r\nvar vendorNum = GetAttribute('VENDOR_NUM');\r\n\r\nconsole.log({\r\n    taskId: taskId,\r\n    documentId: documentId,\r\n    subscriptionId: subscriptionId,\r\n    processSequenceId: processSequenceId\r\n});\r\n\r\n// Dropdownfeld für Mandant\r\nGetSqlResult('SELECT * FROM CC_COMPANIES')\r\n    .then(result => {\r\n        const companyNumIndex = result.Headers.indexOf('COMPANY_NUM');\r\n        const nameIndex = result.Headers.indexOf('NAME');\r\n\r\n        // Wert = COMPANY_NUM (für die Lieferanten-Abfragen), Anzeige = Name\r\n        const selectValues = result.Rows.map(row => [row.Cells[companyNumIndex], row.Cells[nameIndex]]);\r\n        SetAttributeSelection('DEBITOR_NAME', selectValues);\r\n\r\n        // Erkannten Mandanten nicht überschreiben, nur als Fallback den ersten nehmen\r\n        const companyNum = selectValues[0]?.[0];\r\n        if (!companyNum) return;\r\n\r\n        const row = result.Rows.find(r => r.Cells[companyNumIndex] === companyNum);\r\n        if (!row) return;\r\n\r\n        const h = result.Headers;\r\n        const cell = name => row.Cells[h.indexOf(name)];\r\n\r\n        SetAttribute('DEBITOR_NUM', companyNum);\r\n        SetAttribute('DEBITOR_NAME', companyNum);\r\n        SetAttribute('STR', cell('STR'));\r\n        SetAttribute('ZIP', cell('ZIP'));\r\n        SetAttribute('CITY', cell('CITY'));\r\n        SetAttribute('debitorMapping', cell('ERPTENANT_ID')\r\n            ? `${cell('ERPTENANT_ID')}-${cell('COMPANY_ID')}`\r\n            : cell('NAME'));\r\n\r\n    })\r\n    .catch(console.error);\r\n\r\n\r\n\r\nlet IsDuplicate = GetAttribute(\"IsDuplicate\");\r\nif (String(IsDuplicate).toLowerCase() === \"true\") {\r\n    showDuplicateWarning();\r\n}\r\n\r\n\r\nfunction showDuplicateWarning() {\r\n    // Definition der Fehlerdaten\r\n    var customValidation = [\r\n        {\r\n            \"errorGroupId\": \"CustomValidation\",\r\n            \"errorGroup\": \"Dublettenprüfung\",\r\n            \"result\": false,\r\n            \"errorMessages\": [\r\n                {\r\n                    \"message\": `Die Rechnung vom Lieferanten ${vendorNum} mit der Rechnungsnummer ${invoiceNumber} wurde bereits verarbeitet.`,\r\n                    \"attributesConcerned\": [\"InvoiceNumber\", \"VENDOR_NUM\"]\r\n                }\r\n            ]\r\n        }\r\n    ];\r\n    // Die Daten in das Live-Objekt taskList schreiben\r\n    if (taskList[taskId]) {\r\n        taskList[taskId].documentModels.forEach(function (doc) {\r\n            if (doc.documentNumber === documentId) {\r\n                doc.validationResults = customValidation;\r\n                if (typeof ElementAddFlag === 'function') {\r\n                    ElementAddFlag(taskId + \"_\" + documentId, \"Rejected\");\r\n                }\r\n            }\r\n        });\r\n    }\r\n\r\n    __ValidationErrors__ = customValidation;\r\n    // showDocumentInformation();\r\n}\r\n\r\n\r\n\r\n// Lupe im Feld: löst STRG + F9 im Feld aus.\r\n(function () {\r\n    const FIELD_IDS = [\"VENDOR_NUM\"]; // weitere Felder hier ergänzen\r\n    const ICON_NAME = \"ccCtrlF9Icon\";\r\n\r\n    FIELD_IDS.forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            addIcon(input, attempt);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Lupe] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function addIcon(input, attempt) {\r\n        const label = input.closest(\"label\") || input.parentElement;\r\n        if (label.querySelector('[name=\"' + ICON_NAME + '\"]')) return; // nur einmal\r\n\r\n        const icon = document.createElement(\"i\");\r\n        icon.setAttribute(\"name\", ICON_NAME);\r\n        icon.className = \"material-icons\"; // nur für das Lupen-Zeichen\r\n        icon.textContent = \"search\";\r\n        icon.title = \"Suche (STRG + F9)\";\r\n        icon.setAttribute(\"role\", \"button\");\r\n        icon.setAttribute(\"tabindex\", \"0\");\r\n        // Aussehen direkt am Symbol, damit das CSS des Webindex es nicht ausblendet\r\n        icon.style.cssText =\r\n            \"display:inline-flex !important; align-items:center; align-self:center;\" +\r\n            \"position:relative; z-index:2; cursor:pointer; padding:0 4px;\" +\r\n            \"font-size:22px; color:rgba(0,0,0,.54); user-select:none;\";\r\n\r\n        // Fokus im Feld lassen, sonst startet onblur die Hintergrundabfrage (BackgroundQuery)\r\n        icon.addEventListener(\"mousedown\", function (e) { e.preventDefault(); });\r\n        icon.addEventListener(\"click\", function (e) {\r\n            e.preventDefault();\r\n            e.stopPropagation();\r\n            pressCtrlF9(input);\r\n        });\r\n        icon.addEventListener(\"keydown\", function (e) {\r\n            if (e.key === \"Enter\" || e.key === \" \") {\r\n                e.preventDefault();\r\n                pressCtrlF9(input);\r\n            }\r\n        });\r\n\r\n        // Direkt hinter dem Eingabefeld einfügen\r\n        input.insertAdjacentElement(\"afterend\", icon);\r\n        console.log(\"[Lupe] eingefügt in \" + input.id + \" nach \" + (attempt * 200) + \" ms\");\r\n    }\r\n\r\n    function pressCtrlF9(target) {\r\n        target.focus(); // setzt über onfocus das aktive Feld (changeActiveInput)\r\n        [\"keydown\", \"keyup\"].forEach(function (type) {\r\n            const event = new KeyboardEvent(type, {\r\n                key: \"F9\", code: \"F9\", ctrlKey: true, bubbles: true, cancelable: true\r\n            });\r\n            // Ältere Tasten-Handler lesen keyCode/which; das lässt sich im Konstruktor nicht setzen\r\n            Object.defineProperty(event, \"keyCode\", { get: function () { return 120; } });\r\n            Object.defineProperty(event, \"which\", { get: function () { return 120; } });\r\n            target.dispatchEvent(event);\r\n        });\r\n        console.log(\"[Lupe] STRG + F9 ausgelöst in \" + target.id);\r\n        TriggerAttributeQuery(\"VENDOR_NUM\");\r\n    }\r\n})();\r\n\r\n// Fragezeichen im Feld: zeigt beim Klick einen Hilfetext an.\r\n(function () {\r\n    const HELP_TEXTS = { // weitere Felder hier ergänzen\r\n        OrderNum: \"Mehrere Bestellnummern bitte mit Semikolon (;) trennen. Pro Bestellnummer sind maximal 20 Zeichen zulässig.\"\r\n    };\r\n    const ICON_NAME = \"ccHelpIcon\";\r\n\r\n    let popup = null;\r\n    let activeIcon = null;\r\n\r\n    Object.keys(HELP_TEXTS).forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            addIcon(input);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Hilfe] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function addIcon(input) {\r\n        const label = input.closest(\"label\") || input.parentElement;\r\n        if (label.querySelector('[name=\"' + ICON_NAME + '\"]')) return; // nur einmal\r\n\r\n        const text = HELP_TEXTS[input.id];\r\n        const icon = document.createElement(\"i\");\r\n        icon.setAttribute(\"name\", ICON_NAME);\r\n        icon.className = \"material-icons\"; // nur für das Fragezeichen-Symbol\r\n        icon.textContent = \"help_outline\";\r\n        icon.title = \"Hilfe\";\r\n        icon.setAttribute(\"role\", \"button\");\r\n        icon.setAttribute(\"tabindex\", \"0\");\r\n        // Aussehen direkt am Symbol, damit das CSS des Webindex es nicht ausblendet\r\n        icon.style.cssText =\r\n            \"display:inline-flex !important; align-items:center; align-self:center;\" +\r\n            \"position:relative; z-index:2; cursor:pointer; padding:0 4px;\" +\r\n            \"font-size:22px; color:rgba(0,0,0,.54); user-select:none;\";\r\n\r\n        // Fokus im Feld lassen, sonst startet onblur die Hintergrundabfrage (BackgroundQuery)\r\n        icon.addEventListener(\"mousedown\", function (e) { e.preventDefault(); });\r\n        icon.addEventListener(\"click\", function (e) {\r\n            e.preventDefault();\r\n            e.stopPropagation();\r\n            togglePopup(icon, text);\r\n        });\r\n        icon.addEventListener(\"keydown\", function (e) {\r\n            if (e.key === \"Enter\" || e.key === \" \") {\r\n                e.preventDefault();\r\n                togglePopup(icon, text);\r\n            }\r\n        });\r\n\r\n        // Direkt hinter dem Eingabefeld einfügen\r\n        input.insertAdjacentElement(\"afterend\", icon);\r\n    }\r\n\r\n    function togglePopup(icon, text) {\r\n        const wasOpen = activeIcon === icon;\r\n        closePopup();\r\n        if (!wasOpen) openPopup(icon, text);\r\n    }\r\n\r\n    function openPopup(icon, text) {\r\n        activeIcon = icon;\r\n        popup = document.createElement(\"div\");\r\n        popup.setAttribute(\"role\", \"tooltip\");\r\n        popup.textContent = text;\r\n        popup.style.cssText =\r\n            \"position:fixed; z-index:10000; max-width:320px; padding:8px 12px;\" +\r\n            \"background:#fff; color:rgba(0,0,0,.87); border-radius:4px;\" +\r\n            \"box-shadow:0 2px 8px rgba(0,0,0,.35); font-size:14px; line-height:1.4;\";\r\n        document.body.appendChild(popup);\r\n\r\n        // Unter dem Symbol anzeigen, bei Platzmangel darüber\r\n        const rect = icon.getBoundingClientRect();\r\n        const fitsBelow = rect.bottom + 4 + popup.offsetHeight <= window.innerHeight;\r\n        const maxLeft = window.innerWidth - popup.offsetWidth - 8;\r\n        popup.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + \"px\";\r\n        popup.style.top = (fitsBelow ? rect.bottom + 4 : rect.top - popup.offsetHeight - 4) + \"px\";\r\n\r\n        document.addEventListener(\"click\", onOutsideClick, true);\r\n        document.addEventListener(\"keydown\", onEscape, true);\r\n        window.addEventListener(\"scroll\", closePopup, true);\r\n    }\r\n\r\n    function closePopup() {\r\n        if (!popup) return;\r\n        popup.remove();\r\n        popup = null;\r\n        activeIcon = null;\r\n        document.removeEventListener(\"click\", onOutsideClick, true);\r\n        document.removeEventListener(\"keydown\", onEscape, true);\r\n        window.removeEventListener(\"scroll\", closePopup, true);\r\n    }\r\n\r\n    function onOutsideClick(e) {\r\n        if (e.target !== activeIcon) closePopup();\r\n    }\r\n\r\n    function onEscape(e) {\r\n        if (e.key === \"Escape\") closePopup();\r\n    }\r\n})();\r\n\r\n\r\n\r\n// Agravis: Sparte, EKDTA und Filiale ausblenden, wenn die Agravis-Verarbeitung\r\n// nicht genutzt wird (AGRAVIS_ENABLED ganz oben).\r\n(function () {\r\n    if (AGRAVIS_ENABLED) return;\r\n    const FIELD_IDS = [\"Sparte\", \"EKDTA\", \"Filiale\"];\r\n\r\n    FIELD_IDS.forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            hideField(input);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Agravis] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function hideField(input) {\r\n        // Zelle des Felds: oberster Vorfahr, der nur dieses eine Eingabefeld enthält\r\n        let cell = input;\r\n        while (cell.parentElement && cell.parentElement !== document.body\r\n            && cell.parentElement.querySelectorAll(\"input, select, textarea\").length === 1) {\r\n            cell = cell.parentElement;\r\n        }\r\n        cell.style.display = \"none\";\r\n        // Zeile mit ausblenden, wenn darin kein sichtbares Feld mehr steht\r\n        const row = cell.parentElement;\r\n        if (row && Array.from(row.children).every(function (child) {\r\n            return child.style.display === \"none\" || !child.querySelector(\"input, select, textarea\");\r\n        })) {\r\n            row.style.display = \"none\";\r\n        }\r\n        console.log(\"[Agravis] ausgeblendet: \" + input.id);\r\n    }\r\n})();\r\n\r\n// Eurobaustoff: ShipFromTradeParty, BuyerReferenceNumber, SellerIdentifier und\r\n// BuyerTradePartyId ausblenden, wenn die Eurobaustoff-Verarbeitung nicht genutzt\r\n// wird (EUROBAUSTOFF_ENABLED ganz oben).\r\n(function () {\r\n    if (EUROBAUSTOFF_ENABLED) return;\r\n    const FIELD_IDS = [\"ShipFromTradeParty\", \"BuyerReferenceNumber\", \"SellerIdentifier\", \"BuyerTradePartyId\"];\r\n\r\n    FIELD_IDS.forEach(function (id) { waitForField(id, 0); });\r\n\r\n    // Wartet, bis das Feld im DOM ist (max. 10 s)\r\n    function waitForField(id, attempt) {\r\n        const input = document.getElementById(id);\r\n        if (input) {\r\n            hideField(input);\r\n        } else if (attempt < 50) {\r\n            setTimeout(function () { waitForField(id, attempt + 1); }, 200);\r\n        } else {\r\n            console.warn(\"[Eurobaustoff] Feld nicht gefunden: \" + id);\r\n        }\r\n    }\r\n\r\n    function hideField(input) {\r\n        // Zelle des Felds: oberster Vorfahr, der nur dieses eine Eingabefeld enthält\r\n        let cell = input;\r\n        while (cell.parentElement && cell.parentElement !== document.body\r\n            && cell.parentElement.querySelectorAll(\"input, select, textarea\").length === 1) {\r\n            cell = cell.parentElement;\r\n        }\r\n        cell.style.display = \"none\";\r\n        // Zeile mit ausblenden, wenn darin kein sichtbares Feld mehr steht\r\n        const row = cell.parentElement;\r\n        if (row && Array.from(row.children).every(function (child) {\r\n            return child.style.display === \"none\" || !child.querySelector(\"input, select, textarea\");\r\n        })) {\r\n            row.style.display = \"none\";\r\n        }\r\n        console.log(\"[Eurobaustoff] ausgeblendet: \" + input.id);\r\n    }\r\n})();\r\n\r\n\r\n//Todo: TermofPayment und TermofPayment2 über sql raussuchen und befüllen\r\n// TriggerAttributeQuery('TermOfPayment');\r\n// TriggerAttributeQuery('TermOfPayment2');\r\n\r\n// let vendTermOfPayment = GetAttribute('VENDOR_PAYMENT_TERM')\r\n// let docTermOfPayment1 = GetAttribute('TermOfPayment')\r\n\r\n// if (vendTermOfPayment != docTermOfPayment1) {\r\n//     SetTextColor('TermOfPayment', '#eb3734')\r\n// }\r\n\r\n\r\n"
 			}],
 			"TemplateDefinition": {
 				"TemplateId": "VENDOR_NUM",
@@ -14483,21 +14486,30 @@ createHTML: (html) => {
 		})).isConfirmed;
 	}
 	var AGRAVIS_FLAG_PATTERN = /var AGRAVIS_ENABLED = (true|false);/g;
-	/** Vorlage als JSON mit gesetztem Agravis-Schalter. */
-	function webindexFormJson(agravis) {
+	var EUROBAUSTOFF_FLAG_PATTERN = /var EUROBAUSTOFF_ENABLED = (true|false);/g;
+	/** Vorlage als JSON mit gesetzten Agravis- und Eurobaustoff-Schaltern. */
+	function webindexFormJson(agravis, eurobaustoff) {
 		const json = JSON.stringify(webindexDesignerForm_default);
 		if (!json.match(AGRAVIS_FLAG_PATTERN)) throw new Error("Die Webindex-Vorlage enthält den Schalter „var AGRAVIS_ENABLED = …;“ nicht mehr (documentready-Snippet) - bitte in der Vorlage ergänzen.");
-		return json.replace(AGRAVIS_FLAG_PATTERN, `var AGRAVIS_ENABLED = ${agravis};`);
+		if (!json.match(EUROBAUSTOFF_FLAG_PATTERN)) throw new Error("Die Webindex-Vorlage enthält den Schalter „var EUROBAUSTOFF_ENABLED = …;“ nicht mehr (documentready-Snippet) - bitte in der Vorlage ergänzen.");
+		return json.replace(AGRAVIS_FLAG_PATTERN, `var AGRAVIS_ENABLED = ${agravis};`).replace(EUROBAUSTOFF_FLAG_PATTERN, `var EUROBAUSTOFF_ENABLED = ${eurobaustoff};`);
 	}
 	/**
 	* Liest den Agravis-Schalter aus dem aktuellen Webindex-Layout des
 	* Mandanten. undefined = kein Layout bzw. Schalter nicht enthalten.
 	*/
 	async function readAgravisSetting(apiKey) {
+		return readWebindexFlag(apiKey, /var AGRAVIS_ENABLED = (true|false);/);
+	}
+	/** Wie readAgravisSetting, für den Eurobaustoff-Schalter. */
+	async function readEurobaustoffSetting(apiKey) {
+		return readWebindexFlag(apiKey, /var EUROBAUSTOFF_ENABLED = (true|false);/);
+	}
+	async function readWebindexFlag(apiKey, pattern) {
 		const configurations = (await getWebindexConfigurations(BASE_URI$1, apiKey)).body;
 		const current = findWebindexConfiguration(configurations) ?? configurations;
 		const text = typeof current === "string" ? current : JSON.stringify(current ?? "");
-		const match = /var AGRAVIS_ENABLED = (true|false);/.exec(text);
+		const match = pattern.exec(text);
 		return match ? match[1] === "true" : void 0;
 	}
 	async function downloadCurrentWebindexLayout(apiKey) {
@@ -15304,7 +15316,7 @@ createHTML: (html) => {
 		{
 			id: "webindex",
 			title: "Webindex-Layout",
-			description: "Ersetzt das Webindex-Designer-Layout des Rechnungslesers durch die gevis-ECM-Vorlage. Die Felder Sparte, EKDTA und Filiale werden nur bei aktivierter Agravis-Verarbeitung (Konfiguration) angezeigt.",
+			description: "Ersetzt das Webindex-Designer-Layout des Rechnungslesers durch die gevis-ECM-Vorlage. Die Felder Sparte, EKDTA und Filiale werden nur bei aktivierter Agravis-Verarbeitung, ShipFromTradeParty, BuyerReferenceNumber, SellerIdentifier und BuyerTradePartyId nur bei aktivierter Eurobaustoff-Verarbeitung (Konfiguration) angezeigt.",
 			beforeRun: confirmWebindexOverwrite,
 			async check() {
 				return {
@@ -15313,8 +15325,8 @@ createHTML: (html) => {
 				};
 			},
 			async run(apiKey) {
-				await replaceDocumentReaderWebindexForm(BASE_URI$1, apiKey, webindexFormJson(config.agravis));
-				return `Layout ersetzt (Agravis-Felder ${config.agravis ? "eingeblendet" : "ausgeblendet"}).`;
+				await replaceDocumentReaderWebindexForm(BASE_URI$1, apiKey, webindexFormJson(config.agravis, config.eurobaustoff));
+				return `Layout ersetzt (Agravis-Felder ${config.agravis ? "eingeblendet" : "ausgeblendet"}, Eurobaustoff-Felder ${config.eurobaustoff ? "eingeblendet" : "ausgeblendet"}).`;
 			}
 		},
 		{
@@ -15892,9 +15904,22 @@ createHTML: (html) => {
 			config.agravisLoadedFor = "";
 		}
 	}
+	async function loadEurobaustoffChoice(key) {
+		if (config.eurobaustoffLoadedFor === key) return;
+		config.eurobaustoffLoadedFor = key;
+		try {
+			const current = await readEurobaustoffSetting(key);
+			if (current !== void 0 && !config.eurobaustoffTouched && view.apiKey.trim() === key) config.eurobaustoff = current;
+		} catch {
+			config.eurobaustoffLoadedFor = "";
+		}
+	}
 	async function loadGroupChoices() {
 		const key = view.apiKey.trim();
-		if (key) loadAgravisChoice(key);
+		if (key) {
+			loadAgravisChoice(key);
+			loadEurobaustoffChoice(key);
+		}
 		if (!key || config.groupsLoading || config.groupsLoadedFor === key) return;
 		config.groupsLoading = true;
 		config.groupsError = "";
@@ -16286,11 +16311,11 @@ createHTML: (html) => {
 	var root_6 = /* @__PURE__ */ from_html(`<th class="svelte-1sl4uka"> </th>`);
 	var root_7 = /* @__PURE__ */ from_html(`<td class="svelte-1sl4uka"><input type="text" class="form-control form-control-sm svelte-1sl4uka"/></td>`);
 	var root_8 = /* @__PURE__ */ from_html(`<tr><!><td class="svelte-1sl4uka"><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Zeile entfernen">✕</button></td></tr>`);
-	var root_9 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser – Konfiguration</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 1 von 2</div></div> <div class="body svelte-1sl4uka"><div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">API-Key</div> <div class="key svelte-1sl4uka"><input type="password" autocomplete="off" class="form-control form-control-sm key-input svelte-1sl4uka" placeholder="API-Key eingeben…" aria-label="API-Key"/> <button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka" title="Legt für einen Benutzer einen neuen API-Key an">Neuen API-Key erstellen</button></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Berechtigungsgruppe</div> <div class="block-desc svelte-1sl4uka">Wird in Stapelprofilen und Postfächern berechtigt.</div> <div class="group-options svelte-1sl4uka"><label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="new"/> <span class="group-label svelte-1sl4uka">Neue Gruppe anlegen:</span> <input type="text" class="form-control form-control-sm group-input svelte-1sl4uka" placeholder="Gruppenname"/></label> <label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="existing"/> <span class="group-label svelte-1sl4uka">Vorhandene Gruppe verwenden:</span> <select class="form-control form-control-sm group-input svelte-1sl4uka"><option>– Gruppe auswählen –</option><!></select></label></div> <!></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">ERP-Zielsystem</div> <div class="block-desc svelte-1sl4uka">An welches ERP-System übergibt der Rechnungsleser?</div> <div class="erp-options svelte-1sl4uka"></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Agravis-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder Sparte, EKDTA und Filiale (aus der InvoiceNote der E-Rechnung). Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich. Mit Haken werden zusätzlich die Stammdaten der Sparten (CC_AGRAVIS_OE.csv) hochgeladen.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Agravis-Verarbeitung nutzen</label></div> <!> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Stammdaten: Mandanten</div> <div class="block-desc svelte-1sl4uka">Ergibt <code> </code>. * = Pflichtfeld. Leer lassen, um die Stammdaten nicht anzupassen.
+	var root_9 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser – Konfiguration</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 1 von 2</div></div> <div class="body svelte-1sl4uka"><div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">API-Key</div> <div class="key svelte-1sl4uka"><input type="password" autocomplete="off" class="form-control form-control-sm key-input svelte-1sl4uka" placeholder="API-Key eingeben…" aria-label="API-Key"/> <button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka" title="Legt für einen Benutzer einen neuen API-Key an">Neuen API-Key erstellen</button></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Berechtigungsgruppe</div> <div class="block-desc svelte-1sl4uka">Wird in Stapelprofilen und Postfächern berechtigt.</div> <div class="group-options svelte-1sl4uka"><label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="new"/> <span class="group-label svelte-1sl4uka">Neue Gruppe anlegen:</span> <input type="text" class="form-control form-control-sm group-input svelte-1sl4uka" placeholder="Gruppenname"/></label> <label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="existing"/> <span class="group-label svelte-1sl4uka">Vorhandene Gruppe verwenden:</span> <select class="form-control form-control-sm group-input svelte-1sl4uka"><option>– Gruppe auswählen –</option><!></select></label></div> <!></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">ERP-Zielsystem</div> <div class="block-desc svelte-1sl4uka">An welches ERP-System übergibt der Rechnungsleser?</div> <div class="erp-options svelte-1sl4uka"></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Agravis-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder Sparte, EKDTA und Filiale (aus der InvoiceNote der E-Rechnung). Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich. Mit Haken werden zusätzlich die Stammdaten der Sparten (CC_AGRAVIS_OE.csv) hochgeladen.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Agravis-Verarbeitung nutzen</label></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Eurobaustoff-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder ShipFromTradeParty, BuyerReferenceNumber, SellerIdentifier und BuyerTradePartyId. Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Eurobaustoff-Verarbeitung nutzen</label></div> <!> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Stammdaten: Mandanten</div> <div class="block-desc svelte-1sl4uka">Ergibt <code> </code>. * = Pflichtfeld. Leer lassen, um die Stammdaten nicht anzupassen.
           Bei <strong>Name</strong> den Namen des Mandanten eintragen, nicht den Anzeigenamen.</div> <div class="company-wrap svelte-1sl4uka"><table class="company-table svelte-1sl4uka"><thead><tr><!><th class="svelte-1sl4uka"></th></tr></thead><tbody></tbody></table></div> <button type="button" class="btn btn-sm btn-outline-secondary mt-2">+ Mandant hinzufügen</button></div> <!> <div class="actions svelte-1sl4uka"><button type="button" class="btn btn-sm btn-primary svelte-1sl4uka">Weiter</button></div></div></div>`);
 	var root_10 = /* @__PURE__ */ from_html(`<span class="status-text svelte-1sl4uka"> </span>`);
 	var root_11 = /* @__PURE__ */ from_html(`<tr><td class="nr svelte-1sl4uka"> </td><td class="svelte-1sl4uka"><div class="step-title svelte-1sl4uka"> </div><div class="step-desc svelte-1sl4uka"> </div></td><td class="status svelte-1sl4uka"><span> </span> <!></td><td class="action svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary"> </button></td></tr>`);
-	var root_12 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 2 von 2</div> <div class="summary svelte-1sl4uka"><span>ERP-Zielsystem: <strong class="svelte-1sl4uka"> </strong></span> <span>Gruppe: <strong class="svelte-1sl4uka"> </strong></span> <span>Agravis: <strong class="svelte-1sl4uka"> </strong></span> <span>API-Key: <strong class="svelte-1sl4uka"> </strong></span> <button type="button" class="btn btn-sm btn-link p-0">Konfiguration ändern</button></div></div> <div class="body svelte-1sl4uka"><div class="key svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka">Status prüfen</button></div> <!> <div class="table-wrap svelte-1sl4uka"><table class="table table-sm svelte-1sl4uka"><thead class="svelte-1sl4uka"><tr><th class="nr svelte-1sl4uka">Nr.</th><th class="svelte-1sl4uka">Schritt</th><th class="svelte-1sl4uka">Status</th><th class="svelte-1sl4uka"></th></tr></thead><tbody></tbody></table></div> <div class="actions svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary svelte-1sl4uka">Alle fehlenden anlegen</button> <button type="button" class="btn btn-sm btn-primary svelte-1sl4uka">Alles anlegen / aktualisieren</button></div></div></div>`);
+	var root_12 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 2 von 2</div> <div class="summary svelte-1sl4uka"><span>ERP-Zielsystem: <strong class="svelte-1sl4uka"> </strong></span> <span>Gruppe: <strong class="svelte-1sl4uka"> </strong></span> <span>Agravis: <strong class="svelte-1sl4uka"> </strong></span> <span>Eurobaustoff: <strong class="svelte-1sl4uka"> </strong></span> <span>API-Key: <strong class="svelte-1sl4uka"> </strong></span> <button type="button" class="btn btn-sm btn-link p-0">Konfiguration ändern</button></div></div> <div class="body svelte-1sl4uka"><div class="key svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka">Status prüfen</button></div> <!> <div class="table-wrap svelte-1sl4uka"><table class="table table-sm svelte-1sl4uka"><thead class="svelte-1sl4uka"><tr><th class="nr svelte-1sl4uka">Nr.</th><th class="svelte-1sl4uka">Schritt</th><th class="svelte-1sl4uka">Status</th><th class="svelte-1sl4uka"></th></tr></thead><tbody></tbody></table></div> <div class="actions svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary svelte-1sl4uka">Alle fehlenden anlegen</button> <button type="button" class="btn btn-sm btn-primary svelte-1sl4uka">Alles anlegen / aktualisieren</button></div></div></div>`);
 	var $$css = {
 		hash: "svelte-1sl4uka",
 		code: ".section.svelte-1sl4uka {border:1px solid #dee2e6;border-radius:6px;background:#fff;}.header.svelte-1sl4uka {padding:10px 12px;border-bottom:1px solid #dee2e6;background:#f8f9fa;border-radius:6px 6px 0 0;}.title.svelte-1sl4uka {font-weight:600;font-size:1.05em;}.hint.svelte-1sl4uka {color:#6c757d;font-size:0.85em;margin-top:4px;}.body.svelte-1sl4uka {padding:12px;}.key.svelte-1sl4uka {display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;}.key-input.svelte-1sl4uka {flex:1 1 340px;min-width:0;}.key.svelte-1sl4uka .btn:where(.svelte-1sl4uka), .actions.svelte-1sl4uka .btn:where(.svelte-1sl4uka) {white-space:nowrap;}.message.svelte-1sl4uka {border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:0.9em;}.message-info.svelte-1sl4uka {background:#e7f1ff;color:#084298;border:1px solid #b6d4fe;}.message-ok.svelte-1sl4uka {background:#d1e7dd;color:#0f5132;border:1px solid #badbcc;}.message-error.svelte-1sl4uka {background:#f8d7da;color:#842029;border:1px solid #f5c2c7;}.table-wrap.svelte-1sl4uka {border:1px solid #dee2e6;border-radius:6px;overflow:auto;}table.table.svelte-1sl4uka {margin:0;font-size:0.9em;}.table.svelte-1sl4uka thead:where(.svelte-1sl4uka) th:where(.svelte-1sl4uka) {background:#f8f9fa;border-bottom:1px solid #dee2e6;white-space:nowrap;}.table.svelte-1sl4uka td:where(.svelte-1sl4uka) {vertical-align:middle;}.nr.svelte-1sl4uka {color:#6c757d;width:2.5em;text-align:right;}.step-title.svelte-1sl4uka {font-weight:600;}.step-desc.svelte-1sl4uka {color:#6c757d;font-size:0.85em;}.status.svelte-1sl4uka {min-width:180px;}.status-text.svelte-1sl4uka {display:block;font-size:0.8em;color:#6c757d;margin-top:2px;}.badge-state.svelte-1sl4uka {display:inline-block;font-size:0.75em;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap;}.badge-unknown.svelte-1sl4uka {background:#e9ecef;color:#495057;}.badge-checking.svelte-1sl4uka, .badge-running.svelte-1sl4uka {background:#e7f1ff;color:#084298;}.badge-done.svelte-1sl4uka {background:#d1e7dd;color:#0f5132;}.badge-exists.svelte-1sl4uka {background:#cfe2ff;color:#084298;}.badge-missing.svelte-1sl4uka {background:#fff3cd;color:#997404;}.badge-manual.svelte-1sl4uka {background:#e2e3e5;color:#41464b;}.badge-skipped.svelte-1sl4uka {background:#f1f3f5;color:#868e96;}.badge-error.svelte-1sl4uka {background:#f8d7da;color:#842029;}.action.svelte-1sl4uka {text-align:right;white-space:nowrap;}.actions.svelte-1sl4uka {display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:12px;}.block.svelte-1sl4uka {margin-bottom:18px;}.block-title.svelte-1sl4uka {font-weight:600;margin-bottom:2px;}.block-desc.svelte-1sl4uka {color:#6c757d;font-size:0.85em;margin-bottom:6px;}.company-wrap.svelte-1sl4uka {overflow-x:auto;}.company-table.svelte-1sl4uka {border-collapse:collapse;font-size:0.85em;width:100%;}.company-table.svelte-1sl4uka th:where(.svelte-1sl4uka) {text-align:left;padding:2px 4px;white-space:nowrap;font-weight:600;}.company-table.svelte-1sl4uka td:where(.svelte-1sl4uka) {padding:2px;}.company-table.svelte-1sl4uka input:where(.svelte-1sl4uka) {min-width:110px;width:100%;}.grid.svelte-1sl4uka {display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:8px 12px;}.grid.svelte-1sl4uka label:where(.svelte-1sl4uka) {display:flex;flex-direction:column;gap:4px;font-size:0.85em;margin:0;}.wide.svelte-1sl4uka {grid-column:1 / -1;}.erp-options.svelte-1sl4uka {display:flex;gap:10px;flex-wrap:wrap;}.erp.svelte-1sl4uka {display:flex;gap:8px;align-items:flex-start;border:1px solid #dee2e6;border-radius:6px;padding:10px 12px;cursor:pointer;min-width:220px;margin:0;}.erp.svelte-1sl4uka:hover {border-color:#86b7fe;}.erp-selected.svelte-1sl4uka {border-color:#0d6efd;background:#f1f6ff;}.erp.svelte-1sl4uka input:where(.svelte-1sl4uka) {margin-top:3px;}.erp-label.svelte-1sl4uka {font-weight:600;}.erp-desc.svelte-1sl4uka {display:block;color:#6c757d;font-size:0.8em;font-weight:normal;}.summary.svelte-1sl4uka {display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.85em;margin-top:6px;}.summary.svelte-1sl4uka strong:where(.svelte-1sl4uka) {font-weight:600;}.check.svelte-1sl4uka {display:flex;gap:8px;align-items:center;font-size:0.85em;margin:0;cursor:pointer;}.group-options.svelte-1sl4uka {display:flex;flex-direction:column;gap:6px;margin-top:8px;}.group-option.svelte-1sl4uka {display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.85em;margin:0;}.group-label.svelte-1sl4uka {width:15em;flex:0 0 auto;}.group-input.svelte-1sl4uka {width:280px;max-width:100%;}"
@@ -16442,26 +16467,29 @@ createHTML: (html) => {
 			next();
 			reset(label_3);
 			reset(div_12);
-			var node_4 = sibling(div_12, 2);
+			var div_13 = sibling(div_12, 2);
+			var label_4 = sibling(child(div_13), 4);
+			var input_6 = child(label_4);
+			remove_input_defaults(input_6);
+			next();
+			reset(label_4);
+			reset(div_13);
+			var node_4 = sibling(div_13, 2);
 			var consequent_4 = ($$anchor) => {
-				var div_13 = root_5();
-				var div_14 = child(div_13);
-				var text_6 = only_child(div_14);
-				var div_15 = sibling(div_14, 2);
-				var node_5 = sibling(child(div_15));
+				var div_14 = root_5();
+				var div_15 = child(div_14);
+				var text_6 = only_child(div_15);
+				var div_16 = sibling(div_15, 2);
+				var node_5 = sibling(child(div_16));
 				var consequent_2 = ($$anchor) => {
 					append($$anchor, text("Die GWS-Nr. wird auch ins Export-XML eingetragen - ohne sie lässt sich das Skript „Rechnungsleser: PreExport“ nicht ausrollen."));
 				};
 				if_block(node_5, ($$render) => {
 					if (config.erpSystem === "gevisR") $$render(consequent_2);
 				});
-				reset(div_15);
-				var div_16 = sibling(div_15, 2);
-				var label_4 = child(div_16);
-				var input_6 = sibling(child(label_4));
-				remove_input_defaults(input_6);
-				reset(label_4);
-				var label_5 = sibling(label_4, 2);
+				reset(div_16);
+				var div_17 = sibling(div_16, 2);
+				var label_5 = child(div_17);
 				var input_7 = sibling(child(label_5));
 				remove_input_defaults(input_7);
 				reset(label_5);
@@ -16469,40 +16497,44 @@ createHTML: (html) => {
 				var input_8 = sibling(child(label_6));
 				remove_input_defaults(input_8);
 				reset(label_6);
-				var node_6 = sibling(label_6, 2);
+				var label_7 = sibling(label_6, 2);
+				var input_9 = sibling(child(label_7));
+				remove_input_defaults(input_9);
+				reset(label_7);
+				var node_6 = sibling(label_7, 2);
 				var consequent_3 = ($$anchor) => {
-					var label_7 = root_4();
-					var input_9 = sibling(child(label_7));
-					remove_input_defaults(input_9);
-					reset(label_7);
-					delegated("keydown", input_9, preventSubmit);
-					bind_value(input_9, () => config.veo.erpEnvironment, ($$value) => config.veo.erpEnvironment = $$value);
-					append($$anchor, label_7);
+					var label_8 = root_4();
+					var input_10 = sibling(child(label_8));
+					remove_input_defaults(input_10);
+					reset(label_8);
+					delegated("keydown", input_10, preventSubmit);
+					bind_value(input_10, () => config.veo.erpEnvironment, ($$value) => config.veo.erpEnvironment = $$value);
+					append($$anchor, label_8);
 				};
 				if_block(node_6, ($$render) => {
 					if (config.erpSystem === "veo") $$render(consequent_3);
 				});
-				reset(div_16);
-				reset(div_13);
+				reset(div_17);
+				reset(div_14);
 				template_effect(($0) => set_text(text_6, `${$0 ?? ""} – Azure Service Bus`), [() => erpLabel(config.erpSystem)]);
-				delegated("keydown", input_6, preventSubmit);
-				bind_value(input_6, () => config.serviceBus.gwsNo, ($$value) => config.serviceBus.gwsNo = $$value);
 				delegated("keydown", input_7, preventSubmit);
-				bind_value(input_7, () => config.serviceBus.queueName, ($$value) => config.serviceBus.queueName = $$value);
+				bind_value(input_7, () => config.serviceBus.gwsNo, ($$value) => config.serviceBus.gwsNo = $$value);
 				delegated("keydown", input_8, preventSubmit);
-				bind_value(input_8, () => config.serviceBus.connectionString, ($$value) => config.serviceBus.connectionString = $$value);
-				append($$anchor, div_13);
+				bind_value(input_8, () => config.serviceBus.queueName, ($$value) => config.serviceBus.queueName = $$value);
+				delegated("keydown", input_9, preventSubmit);
+				bind_value(input_9, () => config.serviceBus.connectionString, ($$value) => config.serviceBus.connectionString = $$value);
+				append($$anchor, div_14);
 			};
 			if_block(node_4, ($$render) => {
 				if (config.erpSystem) $$render(consequent_4);
 			});
-			var div_17 = sibling(node_4, 2);
-			var div_18 = sibling(child(div_17), 2);
-			var text_8 = only_child(sibling(child(div_18)), true);
+			var div_18 = sibling(node_4, 2);
+			var div_19 = sibling(child(div_18), 2);
+			var text_8 = only_child(sibling(child(div_19)), true);
 			next(3);
-			reset(div_18);
-			var div_19 = sibling(div_18, 2);
-			var table = child(div_19);
+			reset(div_19);
+			var div_20 = sibling(div_19, 2);
+			var table = child(div_20);
 			var thead = child(table);
 			var tr = child(thead);
 			each(child(tr), 17, () => COMPANY_COLUMNS, (column) => column.key, ($$anchor, column) => {
@@ -16520,15 +16552,15 @@ createHTML: (html) => {
 				var node_8 = child(tr_1);
 				each(node_8, 17, () => COMPANY_COLUMNS, (column) => column.key, ($$anchor, column) => {
 					var td = root_7();
-					var input_10 = child(td);
-					remove_input_defaults(input_10);
+					var input_11 = child(td);
+					remove_input_defaults(input_11);
 					reset(td);
 					template_effect(() => {
-						set_attribute(input_10, "placeholder", get(column).placeholder);
-						set_attribute(input_10, "aria-label", get(column).label);
+						set_attribute(input_11, "placeholder", get(column).placeholder);
+						set_attribute(input_11, "aria-label", get(column).label);
 					});
-					delegated("keydown", input_10, preventSubmit);
-					bind_value(input_10, () => row[get(column).key], ($$value) => row[get(column).key] = $$value);
+					delegated("keydown", input_11, preventSubmit);
+					bind_value(input_11, () => row[get(column).key], ($$value) => row[get(column).key] = $$value);
 					append($$anchor, td);
 				});
 				var button_1 = only_child(sibling(node_8));
@@ -16539,10 +16571,10 @@ createHTML: (html) => {
 			reset(tbody);
 			bind_this(tbody, ($$value) => set(companyBody, $$value), () => get(companyBody));
 			reset(table);
-			reset(div_19);
-			var button_2 = sibling(div_19, 2);
-			reset(div_17);
-			var node_9 = sibling(div_17, 2);
+			reset(div_20);
+			var button_2 = sibling(div_20, 2);
+			reset(div_18);
+			var node_9 = sibling(div_18, 2);
 			messageBox(node_9);
 			var button_3 = only_child(sibling(node_9, 2));
 			reset(div_4);
@@ -16558,6 +16590,7 @@ createHTML: (html) => {
 				select.disabled = !config.availableGroups.length;
 				if (select_value !== (select_value = config.selectedGroupId)) select.value = (select.__value = select_value) ?? "", select_option(select, select_value);
 				set_checked(input_5, config.agravis);
+				set_checked(input_6, config.eurobaustoff);
 				set_text(text_8, COMPANY_FILE_NAME);
 				button_3.disabled = view.busy;
 			});
@@ -16583,19 +16616,23 @@ createHTML: (html) => {
 				config.agravis = e.currentTarget.checked;
 				config.agravisTouched = true;
 			});
+			delegated("change", input_6, (e) => {
+				config.eurobaustoff = e.currentTarget.checked;
+				config.eurobaustoffTouched = true;
+			});
 			delegated("click", button_2, addCompany);
 			delegated("click", button_3, () => goToSteps());
 			append($$anchor, div_1);
 		};
 		var alternate = ($$anchor) => {
-			var div_21 = root_12();
-			var div_22 = child(div_21);
-			var div_23 = sibling(child(div_22), 2);
-			var text_10 = only_child(sibling(child(div_23)), true);
+			var div_22 = root_12();
+			var div_23 = child(div_22);
+			var div_24 = sibling(child(div_23), 2);
+			var text_10 = only_child(sibling(child(div_24)), true);
 			next();
-			reset(div_23);
-			var div_24 = sibling(div_23, 2);
-			var span_2 = child(div_24);
+			reset(div_24);
+			var div_25 = sibling(div_24, 2);
+			var span_2 = child(div_25);
 			var text_11 = only_child(sibling(child(span_2)), true);
 			reset(span_2);
 			var span_3 = sibling(span_2, 2);
@@ -16607,36 +16644,39 @@ createHTML: (html) => {
 			var span_5 = sibling(span_4, 2);
 			var text_14 = only_child(sibling(child(span_5)), true);
 			reset(span_5);
-			var button_4 = sibling(span_5, 2);
-			reset(div_24);
-			reset(div_22);
-			var div_25 = sibling(div_22, 2);
-			var div_26 = child(div_25);
-			var button_5 = only_child(div_26);
-			var node_10 = sibling(div_26, 2);
+			var span_6 = sibling(span_5, 2);
+			var text_15 = only_child(sibling(child(span_6)), true);
+			reset(span_6);
+			var button_4 = sibling(span_6, 2);
+			reset(div_25);
+			reset(div_23);
+			var div_26 = sibling(div_23, 2);
+			var div_27 = child(div_26);
+			var button_5 = only_child(div_27);
+			var node_10 = sibling(div_27, 2);
 			messageBox(node_10);
-			var div_27 = sibling(node_10, 2);
-			var table_1 = child(div_27);
+			var div_28 = sibling(node_10, 2);
+			var table_1 = child(div_28);
 			var tbody_1 = sibling(child(table_1));
 			each(tbody_1, 23, activeSteps, (step) => step.id, ($$anchor, step, index) => {
 				const status = /* @__PURE__ */ user_derived(() => view.statuses[get(step).id]);
 				var tr_2 = root_11();
 				var td_2 = child(tr_2);
-				var text_15 = only_child(td_2, true);
+				var text_16 = only_child(td_2, true);
 				var td_3 = sibling(td_2);
-				var div_28 = child(td_3);
-				var text_16 = only_child(div_28, true);
-				var text_17 = only_child(sibling(div_28), true);
+				var div_29 = child(td_3);
+				var text_17 = only_child(div_29, true);
+				var text_18 = only_child(sibling(div_29), true);
 				reset(td_3);
 				var td_4 = sibling(td_3);
-				var span_6 = child(td_4);
-				var text_18 = only_child(span_6, true);
-				var node_11 = sibling(span_6, 2);
+				var span_7 = child(td_4);
+				var text_19 = only_child(span_7, true);
+				var node_11 = sibling(span_7, 2);
 				var consequent_6 = ($$anchor) => {
-					var span_7 = root_10();
-					var text_19 = only_child(span_7, true);
-					template_effect(() => set_text(text_19, get(status).text));
-					append($$anchor, span_7);
+					var span_8 = root_10();
+					var text_20 = only_child(span_8, true);
+					template_effect(() => set_text(text_20, get(status).text));
+					append($$anchor, span_8);
 				};
 				if_block(node_11, ($$render) => {
 					if (get(status).text) $$render(consequent_6);
@@ -16644,36 +16684,37 @@ createHTML: (html) => {
 				reset(td_4);
 				var td_5 = sibling(td_4);
 				var button_6 = child(td_5);
-				var text_20 = only_child(button_6, true);
+				var text_21 = only_child(button_6, true);
 				reset(td_5);
 				reset(tr_2);
 				template_effect(() => {
-					set_text(text_15, get(index) + 1);
-					set_text(text_16, get(step).title);
-					set_text(text_17, get(step).description);
-					set_class(span_6, 1, `badge-state badge-${get(status).state ?? ""}`, "svelte-1sl4uka");
-					set_text(text_18, STATE_LABELS[get(status).state]);
+					set_text(text_16, get(index) + 1);
+					set_text(text_17, get(step).title);
+					set_text(text_18, get(step).description);
+					set_class(span_7, 1, `badge-state badge-${get(status).state ?? ""}`, "svelte-1sl4uka");
+					set_text(text_19, STATE_LABELS[get(status).state]);
 					button_6.disabled = view.busy || get(status).state === "skipped";
-					set_text(text_20, RUN_LABELS[get(status).state]);
+					set_text(text_21, RUN_LABELS[get(status).state]);
 				});
 				delegated("click", button_6, () => runSingle(get(step)));
 				append($$anchor, tr_2);
 			});
 			reset(tbody_1);
 			reset(table_1);
-			reset(div_27);
-			var div_30 = sibling(div_27, 2);
-			var button_7 = child(div_30);
+			reset(div_28);
+			var div_31 = sibling(div_28, 2);
+			var button_7 = child(div_31);
 			var button_8 = sibling(button_7, 2);
-			reset(div_30);
-			reset(div_25);
-			reset(div_21);
+			reset(div_31);
+			reset(div_26);
+			reset(div_22);
 			template_effect(($0, $1, $2) => {
 				set_text(text_10, SUBDOMAIN);
 				set_text(text_11, $0);
 				set_text(text_12, $1);
 				set_text(text_13, config.agravis ? "ja" : "nein");
-				set_text(text_14, $2);
+				set_text(text_14, config.eurobaustoff ? "ja" : "nein");
+				set_text(text_15, $2);
 				button_4.disabled = view.busy;
 				button_5.disabled = view.busy;
 				button_7.disabled = view.busy;
@@ -16691,7 +16732,7 @@ createHTML: (html) => {
 				"exists",
 				"manual"
 			], "Alles anlegen bzw. aktualisieren?"));
-			append($$anchor, div_21);
+			append($$anchor, div_22);
 		};
 		if_block(node_1, ($$render) => {
 			if (view.page === "config") $$render(consequent_5);
