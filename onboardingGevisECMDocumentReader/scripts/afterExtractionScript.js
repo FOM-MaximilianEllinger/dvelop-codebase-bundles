@@ -578,6 +578,10 @@ function toAutoRoutingSettings(entry) {
 * werden Sparte (Id über CC_AGRAVIS_OE in den Namen aufgelöst), EKDTA
 * ("Ja"/"Nein"/"FEHLER") und Filiale gesetzt.
 *
+* Eurobaustoff: ShipFromTradeParty, BuyerReferenceNumber (BuyerReference),
+* SellerIdentifier und BuyerTradePartyId werden aus der E-Rechnung in die
+* gleichnamigen Felder übernommen.
+*
 * Dunkelverarbeitung: setzt AutoRoutingFlag nach den Regeln aus Business
 * Objects (Werkzeug "Rechnungsleser Dunkelverarbeitung", Auswertung in
 * helper/classcon-documentreader/autoRouting.ts). Fehlt das Modell oder
@@ -608,6 +612,12 @@ var AGRAVIS_BRANCH_FIELD = "Filiale";
 var AGRAVIS_DIVISION_TABLE = "CC_AGRAVIS_OE";
 var AGRAVIS_DIVISION_ID_COLUMN = "OE";
 var AGRAVIS_DIVISION_NAME_COLUMN = "Bezeichnung";
+var EUROBAUSTOFF_FIELDS = [
+	["ShipFromTradeParty", "ShipFromTradeParty"],
+	["BuyerReferenceNumber", "BuyerReference"],
+	["SellerIdentifier", "SellerIdentifier"],
+	["BuyerTradePartyId", "BuyerTradePartyId"]
+];
 var COMPANY_FIELD = "DEBITOR_NUM";
 var DUPLICATE_FLAG_FIELD = "IsDuplicate";
 var DUPLICATE_IDS_FIELD = "DuplicateDocumentIds";
@@ -647,6 +657,12 @@ module.exports = async (req, res) => {
 					setAttribute(body, field, value);
 				}
 			});
+			for (const [field, element] of EUROBAUSTOFF_FIELDS) {
+				const value = xmlElementText(metadataText ?? "", element);
+				if (!value) continue;
+				logger.info(`${field}: "${attribute(body, field)}" -> "${value}" (${element})`);
+				setAttribute(body, field, value);
+			}
 			await applyAgravisInvoiceNote(baseUri, apiKey, body, xmlElementText(metadataText ?? "", "InvoiceNote"));
 		}
 	} catch (error) {
