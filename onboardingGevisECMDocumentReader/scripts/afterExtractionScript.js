@@ -213,14 +213,23 @@ async function findCurrentBatchDocument(baseUri, apiKey, body, lists = ["tasksIn
 	}
 	const subscriptionId = await findDocumentReaderSubscriptionId(baseUri, apiKey);
 	const result = (await getBatchTasks(baseUri, apiKey, subscriptionId)).body;
-	const candidates = lists.flatMap((list) => (result?.[list] ?? []).map((entry) => ({
+	let candidates = lists.flatMap((list) => (result?.[list] ?? []).map((entry) => ({
 		list,
 		entry
 	}))).filter(({ entry }) => entry.batchTask?.creator?.toLowerCase() === creator).flatMap(({ list, entry }) => documentsOf(entry).filter((doc) => doc.displayName?.trim().toLowerCase() === fileName).map((doc) => ({
 		list,
 		task: entry.batchTask,
-		doc
-	}))).sort((a, b) => lists.indexOf(a.list) - lists.indexOf(b.list) || (b.task.creationTimeStamp ?? 0) - (a.task.creationTimeStamp ?? 0));
+		doc,
+		description: entry.description ?? entry.batchTask?.taskDescription ?? ""
+	})));
+	const narrow = (predicate) => {
+		const narrowed = candidates.filter(predicate);
+		if (candidates.length > 1 && narrowed.length > 0) candidates = narrowed;
+	};
+	const importName = attribute(body, "Inbound_importProcessname").toLowerCase();
+	if (importName) narrow((c) => c.description.trim().toLowerCase() === importName);
+	narrow((c) => !!c.task.ownerUri || c.task.status === 1);
+	candidates = candidates.sort((a, b) => lists.indexOf(a.list) - lists.indexOf(b.list) || (b.task.creationTimeStamp ?? 0) - (a.task.creationTimeStamp ?? 0));
 	const match = candidates[0];
 	return match && {
 		list: match.list,
