@@ -5018,6 +5018,13 @@ createHTML: (html) => {
 		label: "gevis R-Linie",
 		description: "gevis ECM mit ERP-System gevis R-Linie"
 	}];
+	var GEVIS_R_VARIANTS = [{
+		value: "gevis",
+		label: "gevis"
+	}, {
+		value: "companial",
+		label: "companial"
+	}];
 	function erpLabel(value) {
 		return ERP_OPTIONS.find((option) => option.value === value)?.label ?? "";
 	}
@@ -5081,6 +5088,7 @@ createHTML: (html) => {
 	}
 	var config = proxy({
 		erpSystem: "",
+		gevisRVariant: "gevis",
 		serviceBus: {
 			gwsNo: "",
 			connectionString: "",
@@ -15020,7 +15028,8 @@ createHTML: (html) => {
 	};
 	function serviceBusMetadataSettings() {
 		if (!config.erpSystem) throw new Error("Kein ERP-Zielsystem ausgewählt.");
-		const erp = SERVICE_BUS_ERP_PROPERTIES[config.erpSystem];
+		const erp = { ...SERVICE_BUS_ERP_PROPERTIES[config.erpSystem] };
+		if (config.erpSystem === "gevisR") erp.erptype = config.gevisRVariant;
 		return {
 			ServiceBusConnectionString: config.serviceBus.connectionString.trim(),
 			QueueName: config.serviceBus.queueName.trim(),
@@ -15995,7 +16004,7 @@ createHTML: (html) => {
 			title: "Metadaten-Endpunkt (Azure Service Bus)",
 			erp: ["veo", "gevisR"],
 			skipReason: () => isServiceBusConfigEmpty() ? SKIP_EMPTY_CONFIG : void 0,
-			description: "Richtet den Metadaten-Endpunkt des Rechnungslesers ein: Service Bus Connection String und Queue aus der Konfiguration, Bezug auf das Zielsystem und die Eigenschaften DvelopTenant, GWSNo, ExportType, type, subtype, erptype und CustomerId. VEO: erptype „veo“, ExportType „JSON“ - gevis R-Linie: erptype „gevis“, ExportType „XML“ und zusätzlich ekdta (Wert der Eigenschaft EKDTA).",
+			description: "Richtet den Metadaten-Endpunkt des Rechnungslesers ein: Service Bus Connection String und Queue aus der Konfiguration, Bezug auf das Zielsystem und die Eigenschaften DvelopTenant, GWSNo, ExportType, type, subtype, erptype und CustomerId. VEO: erptype „veo“, ExportType „JSON“ - gevis R-Linie: erptype „gevis“ oder „companial“ (je nach Auswahl), ExportType „XML“ und zusätzlich ekdta (Wert der Eigenschaft EKDTA).",
 			async check(apiKey) {
 				if (!await isEndpointConfigured(apiKey, "MetadataEndpointService")) return missing("Nicht eingerichtet.");
 				const current = await readMetadataEndpoint(apiKey);
@@ -16538,16 +16547,18 @@ createHTML: (html) => {
 	var root_1 = /* @__PURE__ */ from_html(`<option> </option>`);
 	var root_2 = /* @__PURE__ */ from_html(`<div class="block-desc svelte-1sl4uka"> </div>`);
 	var root_3 = /* @__PURE__ */ from_html(`<label><input type="radio" name="onb-erp" class="svelte-1sl4uka"/> <span class="erp-label svelte-1sl4uka"> <span class="erp-desc svelte-1sl4uka"> </span></span></label>`);
-	var root_4 = /* @__PURE__ */ from_html(`<label class="svelte-1sl4uka">ERP-Umgebung<input type="text" autocomplete="off" class="form-control form-control-sm" placeholder="z.B. Production"/></label>`);
-	var root_5 = /* @__PURE__ */ from_html(`<div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka"> </div> <div class="block-desc svelte-1sl4uka">GWS-Nr. und Connection String leer lassen, um den vorhandenen Metadaten-Endpunkt nicht anzupassen. <!></div> <div class="grid svelte-1sl4uka"><label class="svelte-1sl4uka">GWS-Nr.<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm" placeholder="z.B. 12345"/></label> <label class="svelte-1sl4uka">Queue-Name<input type="text" autocomplete="off" class="form-control form-control-sm"/></label> <label class="wide svelte-1sl4uka">Service Bus Connection String<input type="password" autocomplete="off" class="form-control form-control-sm" placeholder="Endpoint=sb://…;SharedAccessKeyName=…;SharedAccessKey=…"/></label> <!></div></div>`);
-	var root_6 = /* @__PURE__ */ from_html(`<th class="svelte-1sl4uka"> </th>`);
-	var root_7 = /* @__PURE__ */ from_html(`<td class="svelte-1sl4uka"><input type="text" class="form-control form-control-sm svelte-1sl4uka"/></td>`);
-	var root_8 = /* @__PURE__ */ from_html(`<tr><!><td class="svelte-1sl4uka"><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Zeile entfernen">✕</button></td></tr>`);
-	var root_9 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser – Konfiguration</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 1 von 2</div></div> <div class="body svelte-1sl4uka"><div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">API-Key</div> <div class="key svelte-1sl4uka"><input type="password" autocomplete="off" class="form-control form-control-sm key-input svelte-1sl4uka" placeholder="API-Key eingeben…" aria-label="API-Key"/> <button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka" title="Legt für einen Benutzer einen neuen API-Key an">Neuen API-Key erstellen</button></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Berechtigungsgruppe</div> <div class="block-desc svelte-1sl4uka">Wird in Stapelprofilen und Postfächern berechtigt.</div> <div class="group-options svelte-1sl4uka"><label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="new"/> <span class="group-label svelte-1sl4uka">Neue Gruppe anlegen:</span> <input type="text" class="form-control form-control-sm group-input svelte-1sl4uka" placeholder="Gruppenname"/></label> <label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="existing"/> <span class="group-label svelte-1sl4uka">Vorhandene Gruppe verwenden:</span> <select class="form-control form-control-sm group-input svelte-1sl4uka"><option>– Gruppe auswählen –</option><!></select></label></div> <!></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">ERP-Zielsystem</div> <div class="block-desc svelte-1sl4uka">An welches ERP-System übergibt der Rechnungsleser?</div> <div class="erp-options svelte-1sl4uka"></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Agravis-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder Sparte, EKDTA und Filiale (aus der InvoiceNote der E-Rechnung). Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich. Mit Haken werden zusätzlich die Stammdaten der Sparten (CC_AGRAVIS_OE.csv) hochgeladen.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Agravis-Verarbeitung nutzen</label></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Eurobaustoff-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder ShipFromTradeParty, BuyerReferenceNumber, SellerIdentifier und BuyerTradePartyId. Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Eurobaustoff-Verarbeitung nutzen</label></div> <!> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Stammdaten: Mandanten</div> <div class="block-desc svelte-1sl4uka">Ergibt <code> </code>. * = Pflichtfeld. Leer lassen, um die Stammdaten nicht anzupassen.
+	var root_4 = /* @__PURE__ */ from_html(`<label><input type="radio" name="onb-gevisr-variant" class="svelte-1sl4uka"/> <span class="erp-label svelte-1sl4uka"> </span></label>`);
+	var root_5 = /* @__PURE__ */ from_html(`<div class="block-desc svelte-1sl4uka" style="margin-top: 0.75rem">Variante der R-Linie (wird als <code>erptype</code> im Zielsystem eingetragen):</div> <div class="erp-options svelte-1sl4uka"></div>`, 1);
+	var root_6 = /* @__PURE__ */ from_html(`<label class="svelte-1sl4uka">ERP-Umgebung<input type="text" autocomplete="off" class="form-control form-control-sm" placeholder="z.B. Production"/></label>`);
+	var root_7 = /* @__PURE__ */ from_html(`<div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka"> </div> <div class="block-desc svelte-1sl4uka">GWS-Nr. und Connection String leer lassen, um den vorhandenen Metadaten-Endpunkt nicht anzupassen. <!></div> <div class="grid svelte-1sl4uka"><label class="svelte-1sl4uka">GWS-Nr.<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm" placeholder="z.B. 12345"/></label> <label class="svelte-1sl4uka">Queue-Name<input type="text" autocomplete="off" class="form-control form-control-sm"/></label> <label class="wide svelte-1sl4uka">Service Bus Connection String<input type="password" autocomplete="off" class="form-control form-control-sm" placeholder="Endpoint=sb://…;SharedAccessKeyName=…;SharedAccessKey=…"/></label> <!></div></div>`);
+	var root_8 = /* @__PURE__ */ from_html(`<th class="svelte-1sl4uka"> </th>`);
+	var root_9 = /* @__PURE__ */ from_html(`<td class="svelte-1sl4uka"><input type="text" class="form-control form-control-sm svelte-1sl4uka"/></td>`);
+	var root_10 = /* @__PURE__ */ from_html(`<tr><!><td class="svelte-1sl4uka"><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Zeile entfernen">✕</button></td></tr>`);
+	var root_11 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser – Konfiguration</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 1 von 2</div></div> <div class="body svelte-1sl4uka"><div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">API-Key</div> <div class="key svelte-1sl4uka"><input type="password" autocomplete="off" class="form-control form-control-sm key-input svelte-1sl4uka" placeholder="API-Key eingeben…" aria-label="API-Key"/> <button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka" title="Legt für einen Benutzer einen neuen API-Key an">Neuen API-Key erstellen</button></div></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Berechtigungsgruppe</div> <div class="block-desc svelte-1sl4uka">Wird in Stapelprofilen und Postfächern berechtigt.</div> <div class="group-options svelte-1sl4uka"><label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="new"/> <span class="group-label svelte-1sl4uka">Neue Gruppe anlegen:</span> <input type="text" class="form-control form-control-sm group-input svelte-1sl4uka" placeholder="Gruppenname"/></label> <label class="group-option svelte-1sl4uka"><input type="radio" name="onb-group-mode" value="existing"/> <span class="group-label svelte-1sl4uka">Vorhandene Gruppe verwenden:</span> <select class="form-control form-control-sm group-input svelte-1sl4uka"><option>– Gruppe auswählen –</option><!></select></label></div> <!></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">ERP-Zielsystem</div> <div class="block-desc svelte-1sl4uka">An welches ERP-System übergibt der Rechnungsleser?</div> <div class="erp-options svelte-1sl4uka"></div> <!></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Agravis-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder Sparte, EKDTA und Filiale (aus der InvoiceNote der E-Rechnung). Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich. Mit Haken werden zusätzlich die Stammdaten der Sparten (CC_AGRAVIS_OE.csv) hochgeladen.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Agravis-Verarbeitung nutzen</label></div> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Eurobaustoff-Verarbeitung</div> <div class="block-desc svelte-1sl4uka">Zeigt im Webindex die Felder ShipFromTradeParty, BuyerReferenceNumber, SellerIdentifier und BuyerTradePartyId. Ohne Haken werden sie ausgeblendet; das Layout bleibt sonst gleich.</div> <label class="check svelte-1sl4uka"><input type="checkbox"/> Eurobaustoff-Verarbeitung nutzen</label></div> <!> <div class="block svelte-1sl4uka"><div class="block-title svelte-1sl4uka">Stammdaten: Mandanten</div> <div class="block-desc svelte-1sl4uka">Ergibt <code> </code>. * = Pflichtfeld. Leer lassen, um die Stammdaten nicht anzupassen.
           Bei <strong>Name</strong> den Namen des Mandanten eintragen, nicht den Anzeigenamen.</div> <div class="company-wrap svelte-1sl4uka"><table class="company-table svelte-1sl4uka"><thead><tr><!><th class="svelte-1sl4uka"></th></tr></thead><tbody></tbody></table></div> <button type="button" class="btn btn-sm btn-outline-secondary mt-2">+ Mandant hinzufügen</button></div> <!> <div class="actions svelte-1sl4uka"><button type="button" class="btn btn-sm btn-primary svelte-1sl4uka">Weiter</button></div></div></div>`);
-	var root_10 = /* @__PURE__ */ from_html(`<span class="status-text svelte-1sl4uka"> </span>`);
-	var root_11 = /* @__PURE__ */ from_html(`<tr><td class="nr svelte-1sl4uka"> </td><td class="svelte-1sl4uka"><div class="step-title svelte-1sl4uka"> </div><div class="step-desc svelte-1sl4uka"> </div></td><td class="status svelte-1sl4uka"><span> </span> <!></td><td class="action svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary"> </button></td></tr>`);
-	var root_12 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 2 von 2</div> <div class="summary svelte-1sl4uka"><span>ERP-Zielsystem: <strong class="svelte-1sl4uka"> </strong></span> <span>Gruppe: <strong class="svelte-1sl4uka"> </strong></span> <span>Agravis: <strong class="svelte-1sl4uka"> </strong></span> <span>Eurobaustoff: <strong class="svelte-1sl4uka"> </strong></span> <span>API-Key: <strong class="svelte-1sl4uka"> </strong></span> <button type="button" class="btn btn-sm btn-link p-0">Konfiguration ändern</button></div></div> <div class="body svelte-1sl4uka"><div class="key svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka">Status prüfen</button></div> <!> <div class="table-wrap svelte-1sl4uka"><table class="table table-sm svelte-1sl4uka"><thead class="svelte-1sl4uka"><tr><th class="nr svelte-1sl4uka">Nr.</th><th class="svelte-1sl4uka">Schritt</th><th class="svelte-1sl4uka">Status</th><th class="svelte-1sl4uka"></th></tr></thead><tbody></tbody></table></div> <div class="actions svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary svelte-1sl4uka">Alle fehlenden anlegen</button> <button type="button" class="btn btn-sm btn-primary svelte-1sl4uka">Alles anlegen / aktualisieren</button></div></div></div>`);
+	var root_12 = /* @__PURE__ */ from_html(`<span class="status-text svelte-1sl4uka"> </span>`);
+	var root_13 = /* @__PURE__ */ from_html(`<tr><td class="nr svelte-1sl4uka"> </td><td class="svelte-1sl4uka"><div class="step-title svelte-1sl4uka"> </div><div class="step-desc svelte-1sl4uka"> </div></td><td class="status svelte-1sl4uka"><span> </span> <!></td><td class="action svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary"> </button></td></tr>`);
+	var root_14 = /* @__PURE__ */ from_html(`<div class="section svelte-1sl4uka"><div class="header svelte-1sl4uka"><div class="title svelte-1sl4uka">Onboarding gevis ECM Rechnungsleser</div> <div class="hint svelte-1sl4uka">Mandant <strong> </strong> · Schritt 2 von 2</div> <div class="summary svelte-1sl4uka"><span>ERP-Zielsystem: <strong class="svelte-1sl4uka"> </strong></span> <span>Gruppe: <strong class="svelte-1sl4uka"> </strong></span> <span>Agravis: <strong class="svelte-1sl4uka"> </strong></span> <span>Eurobaustoff: <strong class="svelte-1sl4uka"> </strong></span> <span>API-Key: <strong class="svelte-1sl4uka"> </strong></span> <button type="button" class="btn btn-sm btn-link p-0">Konfiguration ändern</button></div></div> <div class="body svelte-1sl4uka"><div class="key svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-secondary svelte-1sl4uka">Status prüfen</button></div> <!> <div class="table-wrap svelte-1sl4uka"><table class="table table-sm svelte-1sl4uka"><thead class="svelte-1sl4uka"><tr><th class="nr svelte-1sl4uka">Nr.</th><th class="svelte-1sl4uka">Schritt</th><th class="svelte-1sl4uka">Status</th><th class="svelte-1sl4uka"></th></tr></thead><tbody></tbody></table></div> <div class="actions svelte-1sl4uka"><button type="button" class="btn btn-sm btn-outline-primary svelte-1sl4uka">Alle fehlenden anlegen</button> <button type="button" class="btn btn-sm btn-primary svelte-1sl4uka">Alles anlegen / aktualisieren</button></div></div></div>`);
 	var $$css = {
 		hash: "svelte-1sl4uka",
 		code: ".section.svelte-1sl4uka {border:1px solid #dee2e6;border-radius:6px;background:#fff;}.header.svelte-1sl4uka {padding:10px 12px;border-bottom:1px solid #dee2e6;background:#f8f9fa;border-radius:6px 6px 0 0;}.title.svelte-1sl4uka {font-weight:600;font-size:1.05em;}.hint.svelte-1sl4uka {color:#6c757d;font-size:0.85em;margin-top:4px;}.body.svelte-1sl4uka {padding:12px;}.key.svelte-1sl4uka {display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;}.key-input.svelte-1sl4uka {flex:1 1 340px;min-width:0;}.key.svelte-1sl4uka .btn:where(.svelte-1sl4uka), .actions.svelte-1sl4uka .btn:where(.svelte-1sl4uka) {white-space:nowrap;}.message.svelte-1sl4uka {border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:0.9em;}.message-info.svelte-1sl4uka {background:#e7f1ff;color:#084298;border:1px solid #b6d4fe;}.message-ok.svelte-1sl4uka {background:#d1e7dd;color:#0f5132;border:1px solid #badbcc;}.message-error.svelte-1sl4uka {background:#f8d7da;color:#842029;border:1px solid #f5c2c7;}.table-wrap.svelte-1sl4uka {border:1px solid #dee2e6;border-radius:6px;overflow:auto;}table.table.svelte-1sl4uka {margin:0;font-size:0.9em;}.table.svelte-1sl4uka thead:where(.svelte-1sl4uka) th:where(.svelte-1sl4uka) {background:#f8f9fa;border-bottom:1px solid #dee2e6;white-space:nowrap;}.table.svelte-1sl4uka td:where(.svelte-1sl4uka) {vertical-align:middle;}.nr.svelte-1sl4uka {color:#6c757d;width:2.5em;text-align:right;}.step-title.svelte-1sl4uka {font-weight:600;}.step-desc.svelte-1sl4uka {color:#6c757d;font-size:0.85em;}.status.svelte-1sl4uka {min-width:180px;}.status-text.svelte-1sl4uka {display:block;font-size:0.8em;color:#6c757d;margin-top:2px;}.badge-state.svelte-1sl4uka {display:inline-block;font-size:0.75em;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap;}.badge-unknown.svelte-1sl4uka {background:#e9ecef;color:#495057;}.badge-checking.svelte-1sl4uka, .badge-running.svelte-1sl4uka {background:#e7f1ff;color:#084298;}.badge-done.svelte-1sl4uka {background:#d1e7dd;color:#0f5132;}.badge-exists.svelte-1sl4uka {background:#cfe2ff;color:#084298;}.badge-missing.svelte-1sl4uka {background:#fff3cd;color:#997404;}.badge-manual.svelte-1sl4uka {background:#e2e3e5;color:#41464b;}.badge-skipped.svelte-1sl4uka {background:#f1f3f5;color:#868e96;}.badge-error.svelte-1sl4uka {background:#f8d7da;color:#842029;}.action.svelte-1sl4uka {text-align:right;white-space:nowrap;}.actions.svelte-1sl4uka {display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:12px;}.block.svelte-1sl4uka {margin-bottom:18px;}.block-title.svelte-1sl4uka {font-weight:600;margin-bottom:2px;}.block-desc.svelte-1sl4uka {color:#6c757d;font-size:0.85em;margin-bottom:6px;}.company-wrap.svelte-1sl4uka {overflow-x:auto;}.company-table.svelte-1sl4uka {border-collapse:collapse;font-size:0.85em;width:100%;}.company-table.svelte-1sl4uka th:where(.svelte-1sl4uka) {text-align:left;padding:2px 4px;white-space:nowrap;font-weight:600;}.company-table.svelte-1sl4uka td:where(.svelte-1sl4uka) {padding:2px;}.company-table.svelte-1sl4uka input:where(.svelte-1sl4uka) {min-width:110px;width:100%;}.grid.svelte-1sl4uka {display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:8px 12px;}.grid.svelte-1sl4uka label:where(.svelte-1sl4uka) {display:flex;flex-direction:column;gap:4px;font-size:0.85em;margin:0;}.wide.svelte-1sl4uka {grid-column:1 / -1;}.erp-options.svelte-1sl4uka {display:flex;gap:10px;flex-wrap:wrap;}.erp.svelte-1sl4uka {display:flex;gap:8px;align-items:flex-start;border:1px solid #dee2e6;border-radius:6px;padding:10px 12px;cursor:pointer;min-width:220px;margin:0;}.erp.svelte-1sl4uka:hover {border-color:#86b7fe;}.erp-selected.svelte-1sl4uka {border-color:#0d6efd;background:#f1f6ff;}.erp.svelte-1sl4uka input:where(.svelte-1sl4uka) {margin-top:3px;}.erp-label.svelte-1sl4uka {font-weight:600;}.erp-desc.svelte-1sl4uka {display:block;color:#6c757d;font-size:0.8em;font-weight:normal;}.summary.svelte-1sl4uka {display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.85em;margin-top:6px;}.summary.svelte-1sl4uka strong:where(.svelte-1sl4uka) {font-weight:600;}.check.svelte-1sl4uka {display:flex;gap:8px;align-items:center;font-size:0.85em;margin:0;cursor:pointer;}.group-options.svelte-1sl4uka {display:flex;flex-direction:column;gap:6px;margin-top:8px;}.group-option.svelte-1sl4uka {display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.85em;margin:0;}.group-label.svelte-1sl4uka {width:15em;flex:0 0 auto;}.group-input.svelte-1sl4uka {width:280px;max-width:100%;}"
@@ -16556,6 +16567,7 @@ createHTML: (html) => {
 		push($$props, true);
 		append_styles($$anchor, $$css);
 		const binding_group = [];
+		const binding_group_1 = [];
 		const STATE_LABELS = {
 			unknown: "Nicht geprüft",
 			checking: "Wird geprüft…",
@@ -16609,8 +16621,8 @@ createHTML: (html) => {
 		}
 		var fragment_1 = comment();
 		var node_1 = first_child(fragment_1);
-		var consequent_5 = ($$anchor) => {
-			var div_1 = root_9();
+		var consequent_6 = ($$anchor) => {
+			var div_1 = root_11();
 			var div_2 = child(div_1);
 			var div_3 = sibling(child(div_2), 2);
 			var text_1 = only_child(sibling(child(div_3)), true);
@@ -16691,41 +16703,66 @@ createHTML: (html) => {
 				append($$anchor, label_2);
 			});
 			reset(div_11);
+			var node_4 = sibling(div_11, 2);
+			var consequent_2 = ($$anchor) => {
+				var fragment_2 = root_5();
+				var div_12 = sibling(first_child(fragment_2), 2);
+				each(div_12, 21, () => GEVIS_R_VARIANTS, (variant) => variant.value, ($$anchor, variant) => {
+					var label_3 = root_4();
+					let classes_1;
+					var input_5 = child(label_3);
+					remove_input_defaults(input_5);
+					var input_5_value;
+					var text_6 = only_child(sibling(input_5, 2), true);
+					reset(label_3);
+					template_effect(() => {
+						classes_1 = set_class(label_3, 1, "erp svelte-1sl4uka", null, classes_1, { "erp-selected": config.gevisRVariant === get(variant).value });
+						if (input_5_value !== (input_5_value = get(variant).value)) input_5.value = (input_5.__value = input_5_value) ?? "";
+						set_text(text_6, get(variant).label);
+					});
+					bind_group(binding_group_1, [], input_5, () => {
+						get(variant).value;
+						return config.gevisRVariant;
+					}, ($$value) => config.gevisRVariant = $$value);
+					append($$anchor, label_3);
+				});
+				reset(div_12);
+				append($$anchor, fragment_2);
+			};
+			if_block(node_4, ($$render) => {
+				if (config.erpSystem === "gevisR") $$render(consequent_2);
+			});
 			reset(div_10);
-			var div_12 = sibling(div_10, 2);
-			var label_3 = sibling(child(div_12), 4);
-			var input_5 = child(label_3);
-			remove_input_defaults(input_5);
-			next();
-			reset(label_3);
-			reset(div_12);
-			var div_13 = sibling(div_12, 2);
+			var div_13 = sibling(div_10, 2);
 			var label_4 = sibling(child(div_13), 4);
 			var input_6 = child(label_4);
 			remove_input_defaults(input_6);
 			next();
 			reset(label_4);
 			reset(div_13);
-			var node_4 = sibling(div_13, 2);
-			var consequent_4 = ($$anchor) => {
-				var div_14 = root_5();
-				var div_15 = child(div_14);
-				var text_6 = only_child(div_15);
-				var div_16 = sibling(div_15, 2);
-				var node_5 = sibling(child(div_16));
-				var consequent_2 = ($$anchor) => {
+			var div_14 = sibling(div_13, 2);
+			var label_5 = sibling(child(div_14), 4);
+			var input_7 = child(label_5);
+			remove_input_defaults(input_7);
+			next();
+			reset(label_5);
+			reset(div_14);
+			var node_5 = sibling(div_14, 2);
+			var consequent_5 = ($$anchor) => {
+				var div_15 = root_7();
+				var div_16 = child(div_15);
+				var text_7 = only_child(div_16);
+				var div_17 = sibling(div_16, 2);
+				var node_6 = sibling(child(div_17));
+				var consequent_3 = ($$anchor) => {
 					append($$anchor, text("Die GWS-Nr. wird auch ins Export-XML eingetragen - ohne sie lässt sich das Skript „Rechnungsleser: PreExport“ nicht ausrollen."));
 				};
-				if_block(node_5, ($$render) => {
-					if (config.erpSystem === "gevisR") $$render(consequent_2);
+				if_block(node_6, ($$render) => {
+					if (config.erpSystem === "gevisR") $$render(consequent_3);
 				});
-				reset(div_16);
-				var div_17 = sibling(div_16, 2);
-				var label_5 = child(div_17);
-				var input_7 = sibling(child(label_5));
-				remove_input_defaults(input_7);
-				reset(label_5);
-				var label_6 = sibling(label_5, 2);
+				reset(div_17);
+				var div_18 = sibling(div_17, 2);
+				var label_6 = child(div_18);
 				var input_8 = sibling(child(label_6));
 				remove_input_defaults(input_8);
 				reset(label_6);
@@ -16733,46 +16770,50 @@ createHTML: (html) => {
 				var input_9 = sibling(child(label_7));
 				remove_input_defaults(input_9);
 				reset(label_7);
-				var node_6 = sibling(label_7, 2);
-				var consequent_3 = ($$anchor) => {
-					var label_8 = root_4();
-					var input_10 = sibling(child(label_8));
-					remove_input_defaults(input_10);
-					reset(label_8);
-					delegated("keydown", input_10, preventSubmit);
-					bind_value(input_10, () => config.veo.erpEnvironment, ($$value) => config.veo.erpEnvironment = $$value);
-					append($$anchor, label_8);
+				var label_8 = sibling(label_7, 2);
+				var input_10 = sibling(child(label_8));
+				remove_input_defaults(input_10);
+				reset(label_8);
+				var node_7 = sibling(label_8, 2);
+				var consequent_4 = ($$anchor) => {
+					var label_9 = root_6();
+					var input_11 = sibling(child(label_9));
+					remove_input_defaults(input_11);
+					reset(label_9);
+					delegated("keydown", input_11, preventSubmit);
+					bind_value(input_11, () => config.veo.erpEnvironment, ($$value) => config.veo.erpEnvironment = $$value);
+					append($$anchor, label_9);
 				};
-				if_block(node_6, ($$render) => {
-					if (config.erpSystem === "veo") $$render(consequent_3);
+				if_block(node_7, ($$render) => {
+					if (config.erpSystem === "veo") $$render(consequent_4);
 				});
-				reset(div_17);
-				reset(div_14);
-				template_effect(($0) => set_text(text_6, `${$0 ?? ""} – Azure Service Bus`), [() => erpLabel(config.erpSystem)]);
-				delegated("keydown", input_7, preventSubmit);
-				bind_value(input_7, () => config.serviceBus.gwsNo, ($$value) => config.serviceBus.gwsNo = $$value);
+				reset(div_18);
+				reset(div_15);
+				template_effect(($0) => set_text(text_7, `${$0 ?? ""} – Azure Service Bus`), [() => erpLabel(config.erpSystem)]);
 				delegated("keydown", input_8, preventSubmit);
-				bind_value(input_8, () => config.serviceBus.queueName, ($$value) => config.serviceBus.queueName = $$value);
+				bind_value(input_8, () => config.serviceBus.gwsNo, ($$value) => config.serviceBus.gwsNo = $$value);
 				delegated("keydown", input_9, preventSubmit);
-				bind_value(input_9, () => config.serviceBus.connectionString, ($$value) => config.serviceBus.connectionString = $$value);
-				append($$anchor, div_14);
+				bind_value(input_9, () => config.serviceBus.queueName, ($$value) => config.serviceBus.queueName = $$value);
+				delegated("keydown", input_10, preventSubmit);
+				bind_value(input_10, () => config.serviceBus.connectionString, ($$value) => config.serviceBus.connectionString = $$value);
+				append($$anchor, div_15);
 			};
-			if_block(node_4, ($$render) => {
-				if (config.erpSystem) $$render(consequent_4);
+			if_block(node_5, ($$render) => {
+				if (config.erpSystem) $$render(consequent_5);
 			});
-			var div_18 = sibling(node_4, 2);
-			var div_19 = sibling(child(div_18), 2);
-			var text_8 = only_child(sibling(child(div_19)), true);
+			var div_19 = sibling(node_5, 2);
+			var div_20 = sibling(child(div_19), 2);
+			var text_9 = only_child(sibling(child(div_20)), true);
 			next(3);
-			reset(div_19);
-			var div_20 = sibling(div_19, 2);
-			var table = child(div_20);
+			reset(div_20);
+			var div_21 = sibling(div_20, 2);
+			var table = child(div_21);
 			var thead = child(table);
 			var tr = child(thead);
 			each(child(tr), 17, () => COMPANY_COLUMNS, (column) => column.key, ($$anchor, column) => {
-				var th = root_6();
-				var text_9 = only_child(th);
-				template_effect(() => set_text(text_9, `${get(column).label ?? ""}${get(column).required ? " *" : ""}`));
+				var th = root_8();
+				var text_10 = only_child(th);
+				template_effect(() => set_text(text_10, `${get(column).label ?? ""}${get(column).required ? " *" : ""}`));
 				append($$anchor, th);
 			});
 			next();
@@ -16780,22 +16821,22 @@ createHTML: (html) => {
 			reset(thead);
 			var tbody = sibling(thead);
 			each(tbody, 22, () => config.companyRows, (row) => row, ($$anchor, row, index) => {
-				var tr_1 = root_8();
-				var node_8 = child(tr_1);
-				each(node_8, 17, () => COMPANY_COLUMNS, (column) => column.key, ($$anchor, column) => {
-					var td = root_7();
-					var input_11 = child(td);
-					remove_input_defaults(input_11);
+				var tr_1 = root_10();
+				var node_9 = child(tr_1);
+				each(node_9, 17, () => COMPANY_COLUMNS, (column) => column.key, ($$anchor, column) => {
+					var td = root_9();
+					var input_12 = child(td);
+					remove_input_defaults(input_12);
 					reset(td);
 					template_effect(() => {
-						set_attribute(input_11, "placeholder", get(column).placeholder);
-						set_attribute(input_11, "aria-label", get(column).label);
+						set_attribute(input_12, "placeholder", get(column).placeholder);
+						set_attribute(input_12, "aria-label", get(column).label);
 					});
-					delegated("keydown", input_11, preventSubmit);
-					bind_value(input_11, () => row[get(column).key], ($$value) => row[get(column).key] = $$value);
+					delegated("keydown", input_12, preventSubmit);
+					bind_value(input_12, () => row[get(column).key], ($$value) => row[get(column).key] = $$value);
 					append($$anchor, td);
 				});
-				var button_1 = only_child(sibling(node_8));
+				var button_1 = only_child(sibling(node_9));
 				reset(tr_1);
 				delegated("click", button_1, () => removeCompany(get(index)));
 				append($$anchor, tr_1);
@@ -16803,12 +16844,12 @@ createHTML: (html) => {
 			reset(tbody);
 			bind_this(tbody, ($$value) => set(companyBody, $$value), () => get(companyBody));
 			reset(table);
-			reset(div_20);
-			var button_2 = sibling(div_20, 2);
-			reset(div_18);
-			var node_9 = sibling(div_18, 2);
-			messageBox(node_9);
-			var button_3 = only_child(sibling(node_9, 2));
+			reset(div_21);
+			var button_2 = sibling(div_21, 2);
+			reset(div_19);
+			var node_10 = sibling(div_19, 2);
+			messageBox(node_10);
+			var button_3 = only_child(sibling(node_10, 2));
 			reset(div_4);
 			reset(div_1);
 			template_effect(() => {
@@ -16821,9 +16862,9 @@ createHTML: (html) => {
 				input_3.disabled = !config.availableGroups.length;
 				select.disabled = !config.availableGroups.length;
 				if (select_value !== (select_value = config.selectedGroupId)) select.value = (select.__value = select_value) ?? "", select_option(select, select_value);
-				set_checked(input_5, config.agravis);
-				set_checked(input_6, config.eurobaustoff);
-				set_text(text_8, COMPANY_FILE_NAME);
+				set_checked(input_6, config.agravis);
+				set_checked(input_7, config.eurobaustoff);
+				set_text(text_9, COMPANY_FILE_NAME);
 				button_3.disabled = view.busy;
 			});
 			delegated("input", input, (e) => setApiKey(e.currentTarget.value));
@@ -16844,11 +16885,11 @@ createHTML: (html) => {
 				config.selectedGroupId = e.currentTarget.value;
 				setGroupMode("existing");
 			});
-			delegated("change", input_5, (e) => {
+			delegated("change", input_6, (e) => {
 				config.agravis = e.currentTarget.checked;
 				config.agravisTouched = true;
 			});
-			delegated("change", input_6, (e) => {
+			delegated("change", input_7, (e) => {
 				config.eurobaustoff = e.currentTarget.checked;
 				config.eurobaustoffTouched = true;
 			});
@@ -16857,17 +16898,14 @@ createHTML: (html) => {
 			append($$anchor, div_1);
 		};
 		var alternate = ($$anchor) => {
-			var div_22 = root_12();
-			var div_23 = child(div_22);
-			var div_24 = sibling(child(div_23), 2);
-			var text_10 = only_child(sibling(child(div_24)), true);
+			var div_23 = root_14();
+			var div_24 = child(div_23);
+			var div_25 = sibling(child(div_24), 2);
+			var text_11 = only_child(sibling(child(div_25)), true);
 			next();
-			reset(div_24);
-			var div_25 = sibling(div_24, 2);
-			var span_2 = child(div_25);
-			var text_11 = only_child(sibling(child(span_2)), true);
-			reset(span_2);
-			var span_3 = sibling(span_2, 2);
+			reset(div_25);
+			var div_26 = sibling(div_25, 2);
+			var span_3 = child(div_26);
 			var text_12 = only_child(sibling(child(span_3)), true);
 			reset(span_3);
 			var span_4 = sibling(span_3, 2);
@@ -16879,74 +16917,77 @@ createHTML: (html) => {
 			var span_6 = sibling(span_5, 2);
 			var text_15 = only_child(sibling(child(span_6)), true);
 			reset(span_6);
-			var button_4 = sibling(span_6, 2);
-			reset(div_25);
-			reset(div_23);
-			var div_26 = sibling(div_23, 2);
-			var div_27 = child(div_26);
-			var button_5 = only_child(div_27);
-			var node_10 = sibling(div_27, 2);
-			messageBox(node_10);
-			var div_28 = sibling(node_10, 2);
-			var table_1 = child(div_28);
+			var span_7 = sibling(span_6, 2);
+			var text_16 = only_child(sibling(child(span_7)), true);
+			reset(span_7);
+			var button_4 = sibling(span_7, 2);
+			reset(div_26);
+			reset(div_24);
+			var div_27 = sibling(div_24, 2);
+			var div_28 = child(div_27);
+			var button_5 = only_child(div_28);
+			var node_11 = sibling(div_28, 2);
+			messageBox(node_11);
+			var div_29 = sibling(node_11, 2);
+			var table_1 = child(div_29);
 			var tbody_1 = sibling(child(table_1));
 			each(tbody_1, 23, activeSteps, (step) => step.id, ($$anchor, step, index) => {
 				const status = /* @__PURE__ */ user_derived(() => view.statuses[get(step).id]);
-				var tr_2 = root_11();
+				var tr_2 = root_13();
 				var td_2 = child(tr_2);
-				var text_16 = only_child(td_2, true);
+				var text_17 = only_child(td_2, true);
 				var td_3 = sibling(td_2);
-				var div_29 = child(td_3);
-				var text_17 = only_child(div_29, true);
-				var text_18 = only_child(sibling(div_29), true);
+				var div_30 = child(td_3);
+				var text_18 = only_child(div_30, true);
+				var text_19 = only_child(sibling(div_30), true);
 				reset(td_3);
 				var td_4 = sibling(td_3);
-				var span_7 = child(td_4);
-				var text_19 = only_child(span_7, true);
-				var node_11 = sibling(span_7, 2);
-				var consequent_6 = ($$anchor) => {
-					var span_8 = root_10();
-					var text_20 = only_child(span_8, true);
-					template_effect(() => set_text(text_20, get(status).text));
-					append($$anchor, span_8);
+				var span_8 = child(td_4);
+				var text_20 = only_child(span_8, true);
+				var node_12 = sibling(span_8, 2);
+				var consequent_7 = ($$anchor) => {
+					var span_9 = root_12();
+					var text_21 = only_child(span_9, true);
+					template_effect(() => set_text(text_21, get(status).text));
+					append($$anchor, span_9);
 				};
-				if_block(node_11, ($$render) => {
-					if (get(status).text) $$render(consequent_6);
+				if_block(node_12, ($$render) => {
+					if (get(status).text) $$render(consequent_7);
 				});
 				reset(td_4);
 				var td_5 = sibling(td_4);
 				var button_6 = child(td_5);
-				var text_21 = only_child(button_6, true);
+				var text_22 = only_child(button_6, true);
 				reset(td_5);
 				reset(tr_2);
 				template_effect(() => {
-					set_text(text_16, get(index) + 1);
-					set_text(text_17, get(step).title);
-					set_text(text_18, get(step).description);
-					set_class(span_7, 1, `badge-state badge-${get(status).state ?? ""}`, "svelte-1sl4uka");
-					set_text(text_19, STATE_LABELS[get(status).state]);
+					set_text(text_17, get(index) + 1);
+					set_text(text_18, get(step).title);
+					set_text(text_19, get(step).description);
+					set_class(span_8, 1, `badge-state badge-${get(status).state ?? ""}`, "svelte-1sl4uka");
+					set_text(text_20, STATE_LABELS[get(status).state]);
 					button_6.disabled = view.busy || get(status).state === "skipped";
-					set_text(text_21, RUN_LABELS[get(status).state]);
+					set_text(text_22, RUN_LABELS[get(status).state]);
 				});
 				delegated("click", button_6, () => runSingle(get(step)));
 				append($$anchor, tr_2);
 			});
 			reset(tbody_1);
 			reset(table_1);
-			reset(div_28);
-			var div_31 = sibling(div_28, 2);
-			var button_7 = child(div_31);
+			reset(div_29);
+			var div_32 = sibling(div_29, 2);
+			var button_7 = child(div_32);
 			var button_8 = sibling(button_7, 2);
-			reset(div_31);
-			reset(div_26);
-			reset(div_22);
+			reset(div_32);
+			reset(div_27);
+			reset(div_23);
 			template_effect(($0, $1, $2) => {
-				set_text(text_10, SUBDOMAIN);
-				set_text(text_11, $0);
-				set_text(text_12, $1);
-				set_text(text_13, config.agravis ? "ja" : "nein");
-				set_text(text_14, config.eurobaustoff ? "ja" : "nein");
-				set_text(text_15, $2);
+				set_text(text_11, SUBDOMAIN);
+				set_text(text_12, $0);
+				set_text(text_13, $1);
+				set_text(text_14, config.agravis ? "ja" : "nein");
+				set_text(text_15, config.eurobaustoff ? "ja" : "nein");
+				set_text(text_16, $2);
 				button_4.disabled = view.busy;
 				button_5.disabled = view.busy;
 				button_7.disabled = view.busy;
@@ -16964,10 +17005,10 @@ createHTML: (html) => {
 				"exists",
 				"manual"
 			], "Alles anlegen bzw. aktualisieren?"));
-			append($$anchor, div_22);
+			append($$anchor, div_23);
 		};
 		if_block(node_1, ($$render) => {
-			if (view.page === "config") $$render(consequent_5);
+			if (view.page === "config") $$render(consequent_6);
 			else $$render(alternate, -1);
 		});
 		append($$anchor, fragment_1);
