@@ -25944,6 +25944,8 @@ function buildExportXml(body, gwsNo, documentTypeLabel) {
 	const net = total(lines.map((line) => line.net), text(body.NetAmount1));
 	const vat = total(lines.map((line) => line.vat), text(body.VatAmount1));
 	const invoiceDate = formatDate(new Date(text(body.InvoiceDate)));
+	const vendorDeliveryDate = formatDate(new Date(text(body.VendorDeliveryDate)));
+	const bookingDate = text(body.BookingDate) ? formatDate(new Date(text(body.BookingDate))) : invoiceDate;
 	const head = header.ele("Kopfdaten");
 	head.ele("Belegart", documentTypeLabel);
 	head.ele("GWSNummer", gwsNo);
@@ -25956,7 +25958,7 @@ function buildExportXml(body, gwsNo, documentTypeLabel) {
 	head.ele("Belegdatum", invoiceDate);
 	head.ele("Faelligkeitsdatum", "");
 	head.ele("Scandatum", formatDate(/* @__PURE__ */ new Date()));
-	head.ele("Buchungsdatum", invoiceDate);
+	head.ele("Buchungsdatum", bookingDate);
 	head.ele("Listennummer");
 	head.ele("Betrag", net);
 	head.ele("Betrag-inkl-Mwst", gross);
@@ -25967,7 +25969,7 @@ function buildExportXml(body, gwsNo, documentTypeLabel) {
 	head.ele("Ihre-Referenz", "");
 	head.ele("Zlg-Bedingungscode", "");
 	head.ele("Zahlungsformcode", "");
-	head.ele("Lieferdatum", "");
+	head.ele("Lieferdatum", vendorDeliveryDate);
 	head.ele("FibuVorlage", "");
 	let lineNumber = 0;
 	const addSum = (description, qualifier, kind, amount, share, taxRate) => {
