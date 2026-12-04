@@ -45,8 +45,6 @@ function initLogger(level = LogLevel.INFO, showTimestamp = true) {
 //#region src/scripts/lib/preExportHandler.ts
 var logger = initLogger(LogLevel.INFO);
 var DOCUMENT_TYPE_FIELD = "DocumentType";
-var INVOICE_KIND_FIELD = "Rechnungstyp";
-var TRASH_INVOICE_KIND = "Kostenrechnung";
 var MAPPING = {
 	Invoice: "2",
 	CreditAdvice: "3",
@@ -66,7 +64,6 @@ function preExportHandler(extend) {
 			const mapped = MAPPING[documentType];
 			if (mapped) body[DOCUMENT_TYPE_FIELD] = mapped;
 			else if (!KNOWN_CODES.has(documentType)) body[DOCUMENT_TYPE_FIELD] = "2";
-			applyTrashRouting(req, body);
 			logger.info(`DocumentType "${documentType}" -> "${body[DOCUMENT_TYPE_FIELD]}".`);
 			await extend?.(req, body, documentType);
 			res.status(200).set("Content-Type", "application/json").send(JSON.stringify(body));
@@ -76,19 +73,6 @@ function preExportHandler(extend) {
 			res.status(500).set("Content-Type", "application/json").send(JSON.stringify({ error: message }));
 		}
 	};
-}
-/**
-* Option "Kostenrechnungen in den Trash" (customerVariable kostenrechnungToTrash):
-* Rechnungstyp "Kostenrechnung" -> ErpType "trash" und Trash "Ja", sonst
-* ErpType = erpType-Variable und Trash "Nein". Der Metadaten-Endpunkt liest
-* beide Attribute als DynamicProp_ErpType / DynamicProp_Trash.
-*/
-function applyTrashRouting(req, body) {
-	if (String(req.var?.("kostenrechnungToTrash") ?? "") !== "true") return;
-	const trash = String(body[INVOICE_KIND_FIELD] ?? "").trim() === TRASH_INVOICE_KIND;
-	body.ErpType = trash ? "trash" : String(req.var("erpType") ?? "");
-	body.Trash = trash ? "Ja" : "Nein";
-	logger.info(`Rechnungstyp "${body[INVOICE_KIND_FIELD]}" -> ErpType "${body.ErpType}", Trash "${body.Trash}".`);
 }
 function parseBody(req) {
 	try {
