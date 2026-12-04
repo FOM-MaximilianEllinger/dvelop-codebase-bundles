@@ -8700,7 +8700,8 @@ createHTML: (html) => {
 					"InboundAlias": null,
 					"LoggingFlag": 1,
 					"InterpretAsMultipleValues": false,
-					"ModelType": 0
+					"ModelType": 0,
+					"TemplatePath": null
 				},
 				{
 					"AttributeTypeId": "BuyerReferenceNumber",
@@ -8718,7 +8719,8 @@ createHTML: (html) => {
 					"InboundAlias": null,
 					"LoggingFlag": 1,
 					"InterpretAsMultipleValues": false,
-					"ModelType": 0
+					"ModelType": 0,
+					"TemplatePath": null
 				},
 				{
 					"AttributeTypeId": "SellerIdentifier",
@@ -8736,7 +8738,8 @@ createHTML: (html) => {
 					"InboundAlias": null,
 					"LoggingFlag": 1,
 					"InterpretAsMultipleValues": false,
-					"ModelType": 0
+					"ModelType": 0,
+					"TemplatePath": null
 				},
 				{
 					"AttributeTypeId": "BuyerTradePartyId",
@@ -8751,6 +8754,43 @@ createHTML: (html) => {
 					},
 					"DInfSaveOption": 0,
 					"DClassifyAlias": "BuyerTradePartyId",
+					"InboundAlias": null,
+					"LoggingFlag": 1,
+					"InterpretAsMultipleValues": false,
+					"ModelType": 0,
+					"TemplatePath": null
+				},
+				{
+					"AttributeTypeId": "DynamicProp_ErpType",
+					"AttributeTypeDescription": "DynamicProp_ErpType",
+					"SemanticType": 0,
+					"ValueType": 3,
+					"DataBaseDefinition": {
+						"QueryDefinition": null,
+						"QueryMappings": null,
+						"HttpDataSourceId": null,
+						"IsResultTransformationEnabled": false
+					},
+					"DInfSaveOption": 0,
+					"DClassifyAlias": null,
+					"InboundAlias": null,
+					"LoggingFlag": 1,
+					"InterpretAsMultipleValues": false,
+					"ModelType": 0
+				},
+				{
+					"AttributeTypeId": "DynamicProp_Trash",
+					"AttributeTypeDescription": "DynamicProp_Trash",
+					"SemanticType": 0,
+					"ValueType": 3,
+					"DataBaseDefinition": {
+						"QueryDefinition": null,
+						"QueryMappings": null,
+						"HttpDataSourceId": null,
+						"IsResultTransformationEnabled": false
+					},
+					"DInfSaveOption": 0,
+					"DClassifyAlias": null,
 					"InboundAlias": null,
 					"LoggingFlag": 1,
 					"InterpretAsMultipleValues": false,
