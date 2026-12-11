@@ -5415,6 +5415,7 @@ createHTML: (html) => {
 				if (documents.length === 0) throw new Error("Stapel enthält keine Dokumente.");
 				const taskId = badge.batchTask.taskId;
 				if (!await lockTask(BASE_URI, "", taskId)) throw new Error("Stapel ist gesperrt (wird gerade bearbeitet).");
+				let processed = false;
 				try {
 					const results = [];
 					for (const document of documents) results.push(await saveAndValidateDocument(BASE_URI, "", {
@@ -5426,8 +5427,9 @@ createHTML: (html) => {
 					const notValid = results.filter((r) => r.documentStatus !== "Valid");
 					if (notValid.length > 0) throw new Error(`Gespeichert, aber nicht gültig: ${notValid.map((r) => `${r.documentID} (${r.documentStatus})`).join(", ")} - Stapel bleibt zur Korrektur stehen.`);
 					await processTaskInSession(BASE_URI, "", taskId);
+					processed = true;
 				} finally {
-					await releaseTask(BASE_URI, "", taskId).catch(() => void 0);
+					if (!processed) await releaseTask(BASE_URI, "", taskId).catch(() => void 0);
 				}
 			},
 			reClassifyBadge: async (badge) => {
