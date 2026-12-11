@@ -208,28 +208,69 @@
 	}
 	//#endregion
 	//#region ../../helper/classcon-documentreader/saveAndValidateDocument.ts
+	var BASE_PATH = "/classcon-documentreader/DocumentProcessing";
+	function formHeaders(token, contentType) {
+		return {
+			...token ? { Authorization: `Bearer ${token}` } : {},
+			...contentType ? { "Content-Type": contentType } : {},
+			"X-Requested-With": "XMLHttpRequest"
+		};
+	}
 	/**
-	* Speichert (und validiert) ein Dokument eines Stapels im Rechnungsleser
-	* (POST /classcon-documentreader/DocumentProcessing/SaveAndValidate mit den
-	* Parametern in der URL).
-	*
-	* @param baseUri - The base URI of the API endpoint.
-	* @param token - Optional bearer token; ohne Token wird die Browser-Session genutzt.
-	* @param params - subscriptionID, processSequenceID, taskID des Stapels und
-	*                 documentID = Nummer des Dokuments im Stapel (z.B. "00000").
+	* Sperrt einen Stapel (POST LockTask, wie beim Öffnen in der Oberfläche).
+	* Liefert false, wenn der Stapel gerade von jemand anderem bearbeitet wird.
 	*/
-	async function saveAndValidateDocument(baseUri, token, params) {
-		return await performHttpRequest(`${baseUri}/classcon-documentreader/DocumentProcessing/SaveAndValidate?${new URLSearchParams({
-			subscriptionID: params.subscriptionID,
-			processSequenceID: params.processSequenceID,
-			taskID: params.taskID,
-			documentID: params.documentID
-		}).toString()}`, {
+	async function lockTask(baseUri, token, taskId) {
+		const response = await performHttpRequest(`${baseUri}${BASE_PATH}/LockTask`, {
 			method: "POST",
+			headers: formHeaders(token, "application/x-www-form-urlencoded; charset=UTF-8"),
+			body: new URLSearchParams({ id: taskId }).toString()
+		});
+		return (typeof response.body === "string" ? JSON.parse(response.body) : response.body)?.Proceed === true;
+	}
+	/** Gibt die Sperre eines Stapels wieder frei (POST ReleaseTask). */
+	async function releaseTask(baseUri, token, taskId) {
+		await performHttpRequest(`${baseUri}${BASE_PATH}/ReleaseTask`, {
+			method: "POST",
+			headers: formHeaders(token, "application/x-www-form-urlencoded; charset=UTF-8"),
+			body: new URLSearchParams({ id: taskId }).toString()
+		});
+	}
+	/**
+	* Speichert (und validiert) ein Dokument eines Stapels im Rechnungsleser,
+	* ohne Änderung der Werte - wie "Speichern" in der Dokumentansicht: lädt das
+	* Attribute-Formular (GET GetAttributes) und sendet es unverändert per
+	* POST SaveAndValidate zurück (Formular-Body inkl. Anti-Forgery-Token, daher
+	* muss das Formular vorher geladen werden). Der Stapel sollte vorher mit
+	* {@link lockTask} gesperrt sein.
+	*
+	* @param token - API-Key; leer = Browser-Session.
+	*/
+	async function saveAndValidateDocument(baseUri, token, ref) {
+		const query = new URLSearchParams({
+			subscriptionID: ref.subscriptionID,
+			processSequenceID: ref.processSequenceID,
+			taskID: ref.taskID,
+			documentID: ref.documentID
+		}).toString();
+		const page = await performHttpRequest(`${baseUri}${BASE_PATH}/GetAttributes?${query}`, {
+			method: "GET",
 			headers: {
-				...token ? { "Authorization": `Bearer ${token}` } : {},
-				"Accept": "*/*"
+				...formHeaders(token),
+				Accept: "text/html"
 			}
+		});
+		const form = new DOMParser().parseFromString(String(page.body ?? ""), "text/html").querySelector("#AttributesForm");
+		if (!form) throw new Error(`Attribute-Formular von Dokument ${ref.documentID} nicht gefunden.`);
+		const body = new URLSearchParams();
+		new FormData(form).forEach((value, key) => {
+			if (typeof value === "string") body.append(key, value);
+		});
+		if (!body.has("X-Requested-With")) body.append("X-Requested-With", "XMLHttpRequest");
+		return await performHttpRequest(`${baseUri}${BASE_PATH}/SaveAndValidate?${query}`, {
+			method: "POST",
+			headers: formHeaders(token, "application/x-www-form-urlencoded; charset=UTF-8"),
+			body: body.toString()
 		});
 	}
 	//#endregion
@@ -5359,12 +5400,18 @@ createHTML: (html) => {
 			saveBadge: async (badge) => {
 				const documents = badge.batchTask.documentMetaDataList ?? [];
 				if (documents.length === 0) throw new Error("Stapel enthält keine Dokumente.");
-				for (const document of documents) await saveAndValidateDocument(BASE_URI, "", {
-					subscriptionID: badge.batchTask.subscriptionId,
-					processSequenceID: badge.batchTask.processSequenceId,
-					taskID: badge.batchTask.taskId,
-					documentID: document.documentNumber
-				});
+				const taskId = badge.batchTask.taskId;
+				if (!await lockTask(BASE_URI, "", taskId)) throw new Error("Stapel ist gesperrt (wird gerade bearbeitet).");
+				try {
+					for (const document of documents) await saveAndValidateDocument(BASE_URI, "", {
+						subscriptionID: badge.batchTask.subscriptionId,
+						processSequenceID: badge.batchTask.processSequenceId,
+						taskID: taskId,
+						documentID: document.documentNumber
+					});
+				} finally {
+					await releaseTask(BASE_URI, "", taskId).catch(() => void 0);
+				}
 			},
 			reClassifyBadge: async (badge) => {
 				await reClassifyDocumentItem(BASE_URI, {
