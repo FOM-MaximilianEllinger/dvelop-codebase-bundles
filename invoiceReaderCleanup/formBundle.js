@@ -262,10 +262,13 @@
 		});
 		const form = new DOMParser().parseFromString(String(page.body ?? ""), "text/html").querySelector("#AttributesForm");
 		if (!form) throw new Error(`Attribute-Formular von Dokument ${ref.documentID} nicht gefunden.`);
+		const batchSelected = form.querySelector("#AttributesForm__BatchSelected");
+		if (batchSelected) batchSelected.checked = true;
 		const body = new URLSearchParams();
 		new FormData(form).forEach((value, key) => {
 			if (typeof value === "string") body.append(key, value);
 		});
+		if (!batchSelected) body.append("AttributesForm__BatchSelected", "true");
 		if (!body.has("X-Requested-With")) body.append("X-Requested-With", "XMLHttpRequest");
 		return await performHttpRequest(`${baseUri}${BASE_PATH}/SaveAndValidate?${query}`, {
 			method: "POST",
