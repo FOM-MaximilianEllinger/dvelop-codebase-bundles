@@ -207,6 +207,32 @@
 		});
 	}
 	//#endregion
+	//#region ../../helper/classcon-documentreader/saveAndValidateDocument.ts
+	/**
+	* Speichert (und validiert) ein Dokument eines Stapels im Rechnungsleser
+	* (POST /classcon-documentreader/DocumentProcessing/SaveAndValidate mit den
+	* Parametern in der URL).
+	*
+	* @param baseUri - The base URI of the API endpoint.
+	* @param token - Optional bearer token; ohne Token wird die Browser-Session genutzt.
+	* @param params - subscriptionID, processSequenceID, taskID des Stapels und
+	*                 documentID = Nummer des Dokuments im Stapel (z.B. "00000").
+	*/
+	async function saveAndValidateDocument(baseUri, token, params) {
+		return await performHttpRequest(`${baseUri}/classcon-documentreader/DocumentProcessing/SaveAndValidate?${new URLSearchParams({
+			subscriptionID: params.subscriptionID,
+			processSequenceID: params.processSequenceID,
+			taskID: params.taskID,
+			documentID: params.documentID
+		}).toString()}`, {
+			method: "POST",
+			headers: {
+				...token ? { "Authorization": `Bearer ${token}` } : {},
+				"Accept": "*/*"
+			}
+		});
+	}
+	//#endregion
 	//#region node_modules/svelte/src/internal/shared/utils.js
 	var is_array = Array.isArray;
 	var index_of = Array.prototype.indexOf;
@@ -4873,6 +4899,15 @@ createHTML: (html) => {
 			icon: "question",
 			progress: "Klassifiziere",
 			done: "klassifiziert"
+		},
+		save: {
+			title: (n) => `Dokumente von ${n} Stapel speichern?`,
+			html: "",
+			confirmText: "Speichern",
+			color: "#0d6efd",
+			icon: "question",
+			progress: "Speichere",
+			done: "gespeichert"
 		}
 	};
 	function getErrorMessage(error) {
@@ -5050,6 +5085,7 @@ createHTML: (html) => {
 				progress.update(progressHtml(i + 1));
 				try {
 					if (kind === "delete") await this.api.deleteBadge(this.subscriptionId, badge);
+					else if (kind === "save") await this.api.saveBadge?.(badge);
 					else await this.api.reClassifyBadge(badge);
 					succeeded.add(badge.batchTask.taskId);
 				} catch (error) {
@@ -5071,7 +5107,8 @@ createHTML: (html) => {
 	var root_2 = /* @__PURE__ */ from_html(`<span class="muted svelte-8c0gc0">–</span>`);
 	var root_3 = /* @__PURE__ */ from_html(`<tr><td class="check svelte-8c0gc0"><input type="checkbox" class="svelte-8c0gc0"/></td><td class="svelte-8c0gc0"><!></td><td class="svelte-8c0gc0"><!></td><td class="num svelte-8c0gc0"><!></td><td class="nowrap svelte-8c0gc0"><!></td></tr>`);
 	var root_4 = /* @__PURE__ */ from_html(`<tr><td colspan="5" class="muted svelte-8c0gc0">Keine Einträge gefunden.</td></tr>`);
-	var root_5 = /* @__PURE__ */ from_html(`<div class="section svelte-8c0gc0"><div class="header svelte-8c0gc0"><span class="title svelte-8c0gc0"> </span> <div class="filters svelte-8c0gc0"><label class="field svelte-8c0gc0"><span class="svelte-8c0gc0">Stapelname</span> <input type="search" class="form-control form-control-sm name svelte-8c0gc0" placeholder="Stapelname suchen…"/></label> <label class="field svelte-8c0gc0"><span class="svelte-8c0gc0">Datum von</span> <input type="date" class="form-control form-control-sm date svelte-8c0gc0"/></label> <label class="field svelte-8c0gc0"><span class="svelte-8c0gc0">Datum bis</span> <input type="date" class="form-control form-control-sm date svelte-8c0gc0"/></label> <button type="button" class="btn btn-sm btn-outline-secondary">Filter zurücksetzen</button></div></div> <div class="body svelte-8c0gc0"><!> <div class="table-wrap svelte-8c0gc0"><table class="table table-sm table-hover table-striped svelte-8c0gc0"><thead class="svelte-8c0gc0"><tr><th class="check svelte-8c0gc0"><input type="checkbox" title="Alle angezeigten markieren / entmarkieren" class="svelte-8c0gc0"/></th><th class="svelte-8c0gc0">Beschreibung</th><th class="svelte-8c0gc0">Erstellt von</th><th class="num svelte-8c0gc0">Dokumente</th><th class="svelte-8c0gc0">Erstellungsdatum</th></tr></thead><tbody><!></tbody></table></div> <div class="footer svelte-8c0gc0"><span class="status svelte-8c0gc0"> </span> <div class="actions svelte-8c0gc0"><button type="button" class="btn btn-sm btn-outline-secondary svelte-8c0gc0">Aktualisieren</button> <button type="button" class="btn btn-sm btn-success svelte-8c0gc0">Erneut klassifizieren</button> <button type="button" class="btn btn-sm btn-danger svelte-8c0gc0">Markierte löschen</button></div></div></div></div>`);
+	var root_5 = /* @__PURE__ */ from_html(`<button type="button" class="btn btn-sm btn-primary svelte-8c0gc0">Dokumente speichern</button>`);
+	var root_6 = /* @__PURE__ */ from_html(`<div class="section svelte-8c0gc0"><div class="header svelte-8c0gc0"><span class="title svelte-8c0gc0"> </span> <div class="filters svelte-8c0gc0"><label class="field svelte-8c0gc0"><span class="svelte-8c0gc0">Stapelname</span> <input type="search" class="form-control form-control-sm name svelte-8c0gc0" placeholder="Stapelname suchen…"/></label> <label class="field svelte-8c0gc0"><span class="svelte-8c0gc0">Datum von</span> <input type="date" class="form-control form-control-sm date svelte-8c0gc0"/></label> <label class="field svelte-8c0gc0"><span class="svelte-8c0gc0">Datum bis</span> <input type="date" class="form-control form-control-sm date svelte-8c0gc0"/></label> <button type="button" class="btn btn-sm btn-outline-secondary">Filter zurücksetzen</button></div></div> <div class="body svelte-8c0gc0"><!> <div class="table-wrap svelte-8c0gc0"><table class="table table-sm table-hover table-striped svelte-8c0gc0"><thead class="svelte-8c0gc0"><tr><th class="check svelte-8c0gc0"><input type="checkbox" title="Alle angezeigten markieren / entmarkieren" class="svelte-8c0gc0"/></th><th class="svelte-8c0gc0">Beschreibung</th><th class="svelte-8c0gc0">Erstellt von</th><th class="num svelte-8c0gc0">Dokumente</th><th class="svelte-8c0gc0">Erstellungsdatum</th></tr></thead><tbody><!></tbody></table></div> <div class="footer svelte-8c0gc0"><span class="status svelte-8c0gc0"> </span> <div class="actions svelte-8c0gc0"><button type="button" class="btn btn-sm btn-outline-secondary svelte-8c0gc0">Aktualisieren</button> <!> <button type="button" class="btn btn-sm btn-success svelte-8c0gc0">Erneut klassifizieren</button> <button type="button" class="btn btn-sm btn-danger svelte-8c0gc0">Markierte löschen</button></div></div></div></div>`);
 	var $$css = {
 		hash: "svelte-8c0gc0",
 		code: ".section.svelte-8c0gc0 {border:1px solid #dee2e6;border-radius:6px;background:#fff;}.header.svelte-8c0gc0 {display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #dee2e6;background:#f8f9fa;border-radius:6px 6px 0 0;}.title.svelte-8c0gc0 {font-weight:600;font-size:1.05em;}.filters.svelte-8c0gc0 {display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;}.field.svelte-8c0gc0 {display:flex;flex-direction:column;gap:2px;margin:0;}.field.svelte-8c0gc0 span:where(.svelte-8c0gc0) {font-size:0.75em;font-weight:600;color:#495057;}.name.svelte-8c0gc0 {width:220px;}.date.svelte-8c0gc0 {width:150px;}.body.svelte-8c0gc0 {padding:12px;}.table-wrap.svelte-8c0gc0 {max-height:60vh;overflow:auto;border:1px solid #dee2e6;border-radius:6px;}table.svelte-8c0gc0 {margin:0;font-size:0.9em;}thead.svelte-8c0gc0 th:where(.svelte-8c0gc0) {position:sticky;top:0;z-index:1;background:#f8f9fa;border-bottom:1px solid #dee2e6;white-space:nowrap;}td.svelte-8c0gc0 {vertical-align:middle;}.check.svelte-8c0gc0 {width:2.5em;text-align:center;}.check.svelte-8c0gc0 input:where(.svelte-8c0gc0) {width:15px;height:15px;cursor:pointer;}.num.svelte-8c0gc0 {text-align:right;white-space:nowrap;}.nowrap.svelte-8c0gc0 {white-space:nowrap;}.muted.svelte-8c0gc0 {color:#adb5bd;font-style:italic;}.footer.svelte-8c0gc0 {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}.status.svelte-8c0gc0 {color:#6c757d;font-size:0.85em;}.actions.svelte-8c0gc0 {display:flex;gap:6px;flex-wrap:nowrap;}.actions.svelte-8c0gc0 .btn:where(.svelte-8c0gc0) {white-space:nowrap;}.loading.svelte-8c0gc0 {display:flex;align-items:center;gap:10px;color:#6c757d;padding:12px;}.error.svelte-8c0gc0 {color:#842029;background:#f8d7da;border:1px solid #f5c2c7;border-radius:6px;padding:10px 12px;margin-bottom:10px;}"
@@ -5097,7 +5134,7 @@ createHTML: (html) => {
 		function preventSubmit(event) {
 			if (event.key === "Enter") event.preventDefault();
 		}
-		var div = root_5();
+		var div = root_6();
 		var div_1 = child(div);
 		var span = child(div_1);
 		var text$1 = only_child(span, true);
@@ -5235,8 +5272,18 @@ createHTML: (html) => {
 		var text_6 = only_child(span_5, true);
 		var div_7 = sibling(span_5, 2);
 		var button_1 = child(div_7);
-		var button_2 = sibling(button_1, 2);
-		var button_3 = sibling(button_2, 2);
+		var node_7 = sibling(button_1, 2);
+		var consequent_6 = ($$anchor) => {
+			var button_2 = root_5();
+			template_effect(() => button_2.disabled = get(locked) || get(visibleSelectedCount) === 0);
+			delegated("click", button_2, () => cleanup().runBulkAction("save"));
+			append($$anchor, button_2);
+		};
+		if_block(node_7, ($$render) => {
+			if (cleanup().api.saveBadge) $$render(consequent_6);
+		});
+		var button_3 = sibling(node_7, 2);
+		var button_4 = sibling(button_3, 2);
 		reset(div_7);
 		reset(div_6);
 		reset(div_3);
@@ -5248,8 +5295,8 @@ createHTML: (html) => {
 			input_3.indeterminate = get(someVisibleSelected);
 			set_text(text_6, get(status));
 			button_1.disabled = get(locked);
-			button_2.disabled = get(locked) || get(visibleSelectedCount) === 0;
 			button_3.disabled = get(locked) || get(visibleSelectedCount) === 0;
+			button_4.disabled = get(locked) || get(visibleSelectedCount) === 0;
 		});
 		delegated("keydown", input, preventSubmit);
 		bind_value(input, () => cleanup().filters.name, ($$value) => cleanup().filters.name = $$value);
@@ -5260,8 +5307,8 @@ createHTML: (html) => {
 		delegated("click", button, () => cleanup().resetFilters());
 		delegated("change", input_3, (event) => cleanup().setAllVisibleSelected(event.currentTarget.checked));
 		delegated("click", button_1, () => cleanup().load());
-		delegated("click", button_2, () => cleanup().runBulkAction("reclassify"));
-		delegated("click", button_3, () => cleanup().runBulkAction("delete"));
+		delegated("click", button_3, () => cleanup().runBulkAction("reclassify"));
+		delegated("click", button_4, () => cleanup().runBulkAction("delete"));
 		append($$anchor, div);
 		pop();
 	}
@@ -5308,6 +5355,16 @@ createHTML: (html) => {
 			loadBadges: async (subscriptionId) => (await getDocumentBadges(BASE_URI, "", subscriptionId)).body?.tasksIndex ?? [],
 			deleteBadge: async (subscriptionId, badge) => {
 				await deleteDocumentBadge(BASE_URI, "", subscriptionId, badge.batchTask.processSequenceId, badge.batchTask.taskId);
+			},
+			saveBadge: async (badge) => {
+				const documents = badge.batchTask.documentMetaDataList ?? [];
+				if (documents.length === 0) throw new Error("Stapel enthält keine Dokumente.");
+				for (const document of documents) await saveAndValidateDocument(BASE_URI, "", {
+					subscriptionID: badge.batchTask.subscriptionId,
+					processSequenceID: badge.batchTask.processSequenceId,
+					taskID: badge.batchTask.taskId,
+					documentID: document.documentNumber
+				});
 			},
 			reClassifyBadge: async (badge) => {
 				await reClassifyDocumentItem(BASE_URI, {
