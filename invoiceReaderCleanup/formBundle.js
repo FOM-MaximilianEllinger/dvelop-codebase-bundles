@@ -237,6 +237,18 @@
 		});
 	}
 	/**
+	* Schiebt einen Stapel weiter (POST ProcessTask) - das tut die Oberfläche nach
+	* dem Speichern, wenn alle Dokumente gültig sind. Anders als
+	* {@link ProcessTask} urlencoded und über die Browser-Session.
+	*/
+	async function processTaskInSession(baseUri, token, taskId) {
+		await performHttpRequest(`${baseUri}${BASE_PATH}/ProcessTask`, {
+			method: "POST",
+			headers: formHeaders(token, "application/x-www-form-urlencoded; charset=UTF-8"),
+			body: new URLSearchParams({ id: taskId }).toString()
+		});
+	}
+	/**
 	* Speichert (und validiert) ein Dokument eines Stapels im Rechnungsleser,
 	* ohne Änderung der Werte - wie "Speichern" in der Dokumentansicht: lädt das
 	* Attribute-Formular (GET GetAttributes) und sendet es unverändert per
@@ -267,11 +279,12 @@
 			if (typeof value === "string") body.append(key, value);
 		});
 		if (!body.has("X-Requested-With")) body.append("X-Requested-With", "XMLHttpRequest");
-		return await performHttpRequest(`${baseUri}${BASE_PATH}/SaveAndValidate?${query}`, {
+		const response = await performHttpRequest(`${baseUri}${BASE_PATH}/SaveAndValidate?${query}`, {
 			method: "POST",
 			headers: formHeaders(token, "application/x-www-form-urlencoded; charset=UTF-8"),
 			body: body.toString()
 		});
+		return typeof response.body === "string" ? JSON.parse(response.body) : response.body;
 	}
 	//#endregion
 	//#region node_modules/svelte/src/internal/shared/utils.js
@@ -5403,12 +5416,16 @@ createHTML: (html) => {
 				const taskId = badge.batchTask.taskId;
 				if (!await lockTask(BASE_URI, "", taskId)) throw new Error("Stapel ist gesperrt (wird gerade bearbeitet).");
 				try {
-					for (const document of documents) await saveAndValidateDocument(BASE_URI, "", {
+					const results = [];
+					for (const document of documents) results.push(await saveAndValidateDocument(BASE_URI, "", {
 						subscriptionID: badge.batchTask.subscriptionId,
 						processSequenceID: badge.batchTask.processSequenceId,
 						taskID: taskId,
 						documentID: document.documentNumber
-					});
+					}));
+					const notValid = results.filter((r) => r.documentStatus !== "Valid");
+					if (notValid.length > 0) throw new Error(`Gespeichert, aber nicht gültig: ${notValid.map((r) => `${r.documentID} (${r.documentStatus})`).join(", ")} - Stapel bleibt zur Korrektur stehen.`);
+					await processTaskInSession(BASE_URI, "", taskId);
 				} finally {
 					await releaseTask(BASE_URI, "", taskId).catch(() => void 0);
 				}
